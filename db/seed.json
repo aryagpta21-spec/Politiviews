@@ -1,0 +1,891 @@
+{
+ "people": [
+  {
+   "id": "d",
+   "name": "Kamala Harris",
+   "party": "Democratic",
+   "c": "var(--ca)",
+   "ct": "#fff",
+   "al": []
+  },
+  {
+   "id": "jeffries",
+   "name": "Hakeem Jeffries",
+   "party": "Democratic",
+   "c": "var(--ca)",
+   "ct": "#fff",
+   "al": []
+  },
+  {
+   "id": "aoc",
+   "name": "Alexandria Ocasio-Cortez",
+   "party": "Democratic",
+   "c": "var(--ca)",
+   "ct": "#fff",
+   "al": [
+    "aoc",
+    "ocasio cortez",
+    "ocasio-cortez"
+   ]
+  },
+  {
+   "id": "schumer",
+   "name": "Chuck Schumer",
+   "party": "Democratic",
+   "c": "var(--ca)",
+   "ct": "#fff",
+   "al": []
+  },
+  {
+   "id": "mjohnson",
+   "name": "Mike Johnson",
+   "party": "Republican",
+   "c": "var(--cb)",
+   "ct": "#fff",
+   "al": [
+    "speaker johnson"
+   ]
+  },
+  {
+   "id": "t000250",
+   "name": "John Thune",
+   "party": "Republican",
+   "c": "var(--cb)",
+   "ct": "#fff",
+   "al": []
+  },
+  {
+   "id": "r",
+   "name": "Donald Trump",
+   "party": "Republican",
+   "c": "var(--cb)",
+   "ct": "#fff",
+   "al": []
+  },
+  {
+   "id": "vance",
+   "name": "JD Vance",
+   "party": "Republican",
+   "c": "var(--cb)",
+   "ct": "#fff",
+   "al": [
+    "j.d. vance",
+    "jd vance"
+   ]
+  }
+ ],
+ "topics": [
+  {
+   "key": "economy",
+   "label": "Economy and cost of living",
+   "subs": [
+    "Inflation and prices",
+    "Jobs and wages",
+    "Taxes",
+    "Federal debt and spending"
+   ],
+   "words": [
+    "economy",
+    "economic",
+    "inflation",
+    "prices",
+    "cost of living",
+    "groceries",
+    "grocery",
+    "grocery prices",
+    "cost of groceries",
+    "food prices",
+    "gas prices",
+    "jobs",
+    "unemployment",
+    "wages",
+    "minimum wage",
+    "tax",
+    "taxes",
+    "tax cuts",
+    "income tax",
+    "irs",
+    "deficit",
+    "national debt",
+    "debt",
+    "recession",
+    "interest rates",
+    "federal reserve",
+    "stock market",
+    "affordability"
+   ],
+   "primer": "Covers taxes, prices, jobs and wages, and how much the federal government borrows. Congress writes tax and spending laws; the President signs or vetoes them, and the Federal Reserve, which is independent, sets interest rates.",
+   "icon": "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\"/><path d=\"M6 9v6M18 9v6\"/>",
+   "sort": 0
+  },
+  {
+   "key": "immigration",
+   "label": "Immigration",
+   "subs": [
+    "Border enforcement",
+    "Deportation",
+    "Legal immigration and visas",
+    "Pathway to citizenship",
+    "DACA",
+    "Detention and legal counsel",
+    "Central America",
+    "Mexico"
+   ],
+   "words": [
+    "immigration",
+    "immigrant",
+    "immigrants",
+    "migration",
+    "migrant",
+    "migrants",
+    "border",
+    "border wall",
+    "the wall",
+    "border security",
+    "deportation",
+    "deportations",
+    "deport",
+    "mass deportation",
+    "ice",
+    "ice raids",
+    "raids",
+    "visa",
+    "visas",
+    "h1b",
+    "green card",
+    "daca",
+    "dreamers",
+    "citizenship",
+    "birthright citizenship",
+    "undocumented",
+    "illegal immigration",
+    "sanctuary cities",
+    "sanctuary city"
+   ],
+   "primer": "Covers who may come to the United States, how they can stay, and how immigration laws are enforced. Congress writes immigration law; the executive branch, mainly the Department of Homeland Security, carries it out.",
+   "icon": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/><path d=\"M9 16.5h6\"/>",
+   "sort": 1
+  },
+  {
+   "key": "asylum",
+   "label": "Asylum",
+   "subs": [
+    "Asylum rules",
+    "Ports of entry",
+    "Asylum backlog and courts",
+    "Remain in Mexico",
+    "Refugee admissions"
+   ],
+   "words": [
+    "asylum",
+    "asylum seekers",
+    "asylum seeker",
+    "refugee",
+    "refugees",
+    "refugee admissions",
+    "credible fear",
+    "remain in mexico",
+    "parole"
+   ],
+   "primer": "Asylum is protection for people in the United States who fear persecution in their home country because of their race, religion, nationality, political opinion or membership in a particular social group. Applicants must show that fear before an asylum officer or an immigration judge.",
+   "icon": "<path d=\"M6 21V4h9l3 1.5V21M3 21h18\"/><circle cx=\"13.5\" cy=\"12.5\" r=\".9\" fill=\"currentColor\" stroke=\"none\"/>",
+   "sort": 2
+  },
+  {
+   "key": "health",
+   "label": "Health care",
+   "subs": [
+    "Insurance coverage",
+    "Medicare and Medicaid",
+    "Prescription drug prices",
+    "Vaccines and public health"
+   ],
+   "words": [
+    "health",
+    "health care",
+    "healthcare",
+    "health insurance",
+    "insurance",
+    "obamacare",
+    "aca",
+    "affordable care act",
+    "medicare",
+    "medicaid",
+    "medicaid cuts",
+    "drug prices",
+    "prescription drugs",
+    "vaccine",
+    "vaccines",
+    "vaccination",
+    "covid",
+    "public health",
+    "cdc",
+    "fda"
+   ],
+   "primer": "Covers health insurance, Medicare (mainly for people 65 and older), Medicaid (for people with low incomes, run with the states), drug prices and public health agencies.",
+   "icon": "<path d=\"M20.8 8.6a5 5 0 0 0-8.8-3.2 5 5 0 0 0-8.8 3.2c0 5.4 8.8 11.4 8.8 11.4s8.8-6 8.8-11.4z\"/><path d=\"M4 12h4l1.5-2.5 2.5 5 1.5-2.5H20\"/>",
+   "sort": 3
+  },
+  {
+   "key": "democracy",
+   "label": "Democracy and elections",
+   "subs": [
+    "Voting rules",
+    "Election security",
+    "Supreme Court and judges",
+    "Investigations and oversight",
+    "Government ethics and corruption",
+    "Term limits"
+   ],
+   "words": [
+    "democracy",
+    "voting",
+    "vote",
+    "elections",
+    "election",
+    "voter id",
+    "mail ballots",
+    "gerrymandering",
+    "supreme court",
+    "judges",
+    "corruption",
+    "ethics",
+    "impeachment",
+    "impeach",
+    "investigation",
+    "investigations",
+    "oversight",
+    "epstein",
+    "epstein files",
+    "term limits",
+    "january 6",
+    "jan 6",
+    "pardons"
+   ],
+   "primer": "Covers how elections are run, voting rules, federal judges and courts, ethics rules for officials, and Congress&rsquo;s power to investigate the executive branch. States run most election rules within limits set by the Constitution and federal law.",
+   "icon": "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"1\"/><path d=\"M8 11V4h8v7M10.5 7.5h3M8.5 15h7\"/>",
+   "sort": 4
+  },
+  {
+   "key": "israel",
+   "label": "Israel and Palestine",
+   "subs": [
+    "Gaza war and ceasefire",
+    "Hostages",
+    "Military aid to Israel",
+    "Humanitarian aid to Gaza",
+    "Two-state solution",
+    "Campus protests and speech"
+   ],
+   "words": [
+    "israel",
+    "israeli",
+    "palestine",
+    "palestinian",
+    "palestinians",
+    "gaza",
+    "west bank",
+    "hamas",
+    "hostages",
+    "ceasefire",
+    "two state solution",
+    "netanyahu",
+    "antisemitism",
+    "campus protests"
+   ],
+   "primer": "Covers U.S. policy toward Israel, Gaza and the West Bank, including military and humanitarian aid, the war that began after the October 7, 2023 Hamas attack, hostages, and proposals for a long-term settlement.",
+   "icon": "<path d=\"M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z\"/><path d=\"M9 4v13.5M15 6.5V20\"/>",
+   "sort": 5
+  },
+  {
+   "key": "abortion",
+   "label": "Abortion",
+   "subs": [
+    "Federal abortion law",
+    "State bans and access",
+    "Medication abortion",
+    "IVF and contraception"
+   ],
+   "words": [
+    "abortion",
+    "abortions",
+    "roe",
+    "roe v wade",
+    "pro life",
+    "pro choice",
+    "reproductive rights",
+    "mifepristone",
+    "abortion pill",
+    "ivf",
+    "contraception",
+    "birth control"
+   ],
+   "primer": "Since the Supreme Court&rsquo;s 2022 Dobbs decision, each state sets most of its own abortion laws. Federal questions include proposed national laws, rules for the abortion pill mifepristone, and related issues such as IVF and contraception.",
+   "icon": "<rect x=\"5.5\" y=\"4.5\" width=\"13\" height=\"16.5\" rx=\"2\"/><path d=\"M9 4.5V3h6v1.5M12 10v6M9 13h6\"/>",
+   "sort": 6
+  },
+  {
+   "key": "foreign",
+   "label": "Foreign policy and defense",
+   "subs": [
+    "Ukraine and Russia",
+    "China and Taiwan",
+    "Iran",
+    "Venezuela and Latin America",
+    "North Korea and nuclear weapons",
+    "NATO and alliances",
+    "Military spending"
+   ],
+   "words": [
+    "foreign policy",
+    "war",
+    "wars",
+    "military",
+    "nato",
+    "ukraine",
+    "russia",
+    "putin",
+    "taiwan",
+    "china relations",
+    "iran",
+    "venezuela",
+    "cuba",
+    "north korea",
+    "nuclear",
+    "nuclear weapons",
+    "defense",
+    "pentagon",
+    "troops abroad",
+    "syria",
+    "foreign aid"
+   ],
+   "primer": "Covers relations with other countries, the military and defense spending, alliances such as NATO, sanctions, and the use of force. The President directs foreign policy; Congress funds the military, declares war and approves treaties.",
+   "icon": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18\"/>",
+   "sort": 7
+  },
+  {
+   "key": "education",
+   "label": "Education",
+   "subs": [
+    "K-12 schools",
+    "College costs and student loans",
+    "School choice",
+    "Curriculum"
+   ],
+   "words": [
+    "school",
+    "schools",
+    "education",
+    "student loans",
+    "student loan",
+    "student debt",
+    "college",
+    "tuition",
+    "school choice",
+    "vouchers",
+    "teachers",
+    "department of education",
+    "curriculum"
+   ],
+   "primer": "Covers schools from kindergarten through 12th grade, college costs and federal student loans, and the U.S. Department of Education. Most school funding and rules come from states and local school districts.",
+   "icon": "<path d=\"M2 9l10-5 10 5-10 5z\"/><path d=\"M6 11v5c3 2.2 9 2.2 12 0v-5M22 9v5\"/>",
+   "sort": 8
+  },
+  {
+   "key": "energy",
+   "label": "Energy and climate",
+   "subs": [
+    "Oil and gas",
+    "Renewable energy",
+    "Climate agreements",
+    "Electricity prices",
+    "Environmental rules"
+   ],
+   "words": [
+    "climate",
+    "climate change",
+    "energy",
+    "oil",
+    "gas",
+    "drilling",
+    "fracking",
+    "solar",
+    "wind",
+    "electric vehicles",
+    "evs",
+    "epa",
+    "emissions",
+    "environment",
+    "electricity prices",
+    "nuclear power"
+   ],
+   "primer": "Covers oil, gas, coal, nuclear and renewable energy, electricity prices, and environmental and climate rules, many of them issued by the Environmental Protection Agency.",
+   "icon": "<path d=\"M13 2L4 14h7l-1 8 9-12h-7z\"/>",
+   "sort": 9
+  },
+  {
+   "key": "crime",
+   "label": "Crime and policing",
+   "subs": [
+    "Policing",
+    "Courts and sentencing",
+    "Federal deployments to cities"
+   ],
+   "words": [
+    "crime",
+    "violent crime",
+    "police",
+    "policing",
+    "police reform",
+    "sentencing",
+    "prisons",
+    "prison",
+    "national guard",
+    "national guard deployment",
+    "law enforcement"
+   ],
+   "primer": "Covers policing, federal crimes and sentencing, prisons, and federal help or deployments to cities. Most criminal law is state law; federal law covers specific crimes and federal agencies such as the FBI.",
+   "icon": "<path d=\"M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z\"/><path d=\"M9 12l2 2 4-4\"/>",
+   "sort": 10
+  },
+  {
+   "key": "drugs",
+   "label": "Drugs and marijuana",
+   "subs": [
+    "Fentanyl and opioids",
+    "Marijuana legalization",
+    "Drug cartels",
+    "Treatment and recovery"
+   ],
+   "words": [
+    "drugs",
+    "drug",
+    "fentanyl",
+    "opioid",
+    "opioids",
+    "overdose",
+    "overdoses",
+    "marijuana",
+    "cannabis",
+    "weed",
+    "marijuana legalization",
+    "cartels",
+    "drug cartels",
+    "addiction"
+   ],
+   "primer": "Covers illegal drugs such as fentanyl and other opioids, cartels and trafficking, addiction treatment, and marijuana, which many states have legalized but which remains illegal under federal law.",
+   "icon": "<path d=\"M10.6 3.6a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z\"/><path d=\"M7.1 10.1l7 7\"/>",
+   "sort": 11
+  },
+  {
+   "key": "guns",
+   "label": "Gun policy",
+   "subs": [
+    "Background checks",
+    "Assault weapons",
+    "Concealed carry",
+    "Second Amendment rights",
+    "Mass shootings"
+   ],
+   "words": [
+    "gun",
+    "guns",
+    "gun control",
+    "gun rights",
+    "second amendment",
+    "background checks",
+    "assault weapons",
+    "ar 15",
+    "firearms",
+    "shooting",
+    "shootings",
+    "mass shooting",
+    "mass shootings",
+    "school shooting",
+    "school shootings"
+   ],
+   "primer": "Covers who may buy and carry firearms, background checks, which weapons are legal, and how the Second Amendment applies. Gun laws come from both Congress and the states, and courts decide how the Second Amendment limits them.",
+   "icon": "<path d=\"M3 8h15.5l2 2v2.5h-6l-1.5 2h-3l-1 5H5.5l1-5.5L3 12z\"/>",
+   "sort": 12
+  },
+  {
+   "key": "trade",
+   "label": "Trade and tariffs",
+   "subs": [
+    "China",
+    "Canada and Mexico",
+    "Europe",
+    "Prices and consumers",
+    "Manufacturing jobs"
+   ],
+   "words": [
+    "tariff",
+    "tariffs",
+    "trade",
+    "trade war",
+    "trade deal",
+    "imports",
+    "exports",
+    "trade deficit",
+    "duties",
+    "tariffs on china",
+    "manufacturing"
+   ],
+   "primer": "Covers tariffs (taxes on imported goods), trade agreements, and trade with countries such as China, Canada and Mexico. The Constitution gives Congress power over trade, and laws passed by Congress let the President impose some tariffs.",
+   "icon": "<path d=\"M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4\"/>",
+   "sort": 13
+  },
+  {
+   "key": "spending",
+   "label": "Government spending and shutdowns",
+   "subs": [
+    "Federal budget",
+    "Government shutdowns",
+    "Debt ceiling",
+    "Size of government and federal workers"
+   ],
+   "words": [
+    "government shutdown",
+    "shutdown",
+    "shutdowns",
+    "budget",
+    "federal budget",
+    "spending bill",
+    "appropriations",
+    "debt ceiling",
+    "debt limit",
+    "federal workers",
+    "federal employees",
+    "government spending",
+    "size of government",
+    "doge",
+    "waste"
+   ],
+   "primer": "Covers the federal budget, the yearly spending bills Congress must pass to keep the government open, government shutdowns when they don&rsquo;t pass, the debt limit, and the size of the federal workforce.",
+   "icon": "<path d=\"M3 21h18M5 21V11M9.5 21V11M14.5 21V11M19 21V11M3 11h18M12 3l9 5H3z\"/>",
+   "sort": 14
+  },
+  {
+   "key": "housing",
+   "label": "Housing",
+   "subs": [
+    "Home prices and rent",
+    "Homelessness",
+    "Mortgages and lending"
+   ],
+   "words": [
+    "housing",
+    "rent",
+    "rents",
+    "home prices",
+    "housing costs",
+    "homelessness",
+    "homeless",
+    "mortgage",
+    "mortgages",
+    "affordable housing"
+   ],
+   "primer": "Covers the cost of buying and renting homes, mortgages, homelessness and federal housing programs run by the Department of Housing and Urban Development (HUD).",
+   "icon": "<path d=\"M3 11l9-7 9 7\"/><path d=\"M5 9.5V20h14V9.5M10 20v-6h4v6\"/>",
+   "sort": 15
+  },
+  {
+   "key": "social",
+   "label": "Social Security and retirement",
+   "subs": [
+    "Benefit levels",
+    "Retirement age",
+    "Program funding"
+   ],
+   "words": [
+    "social security",
+    "retirement",
+    "retirees",
+    "pension",
+    "pensions",
+    "seniors"
+   ],
+   "primer": "Covers Social Security, which pays monthly benefits to retired and disabled workers and their families, how it is funded, and the age at which people can claim it.",
+   "icon": "<path d=\"M3 12a9 9 0 0 1 18 0z\"/><path d=\"M12 12v6.5a2 2 0 0 1-4 0\"/>",
+   "sort": 16
+  },
+  {
+   "key": "family",
+   "label": "Families and child care",
+   "subs": [
+    "Child care",
+    "Paid leave",
+    "Child tax credit"
+   ],
+   "words": [
+    "child care",
+    "childcare",
+    "daycare",
+    "paid leave",
+    "family leave",
+    "parental leave",
+    "child tax credit",
+    "families",
+    "working families"
+   ],
+   "primer": "Covers child care, paid family leave, the child tax credit and programs for parents and children.",
+   "icon": "<circle cx=\"7.5\" cy=\"7\" r=\"2.5\"/><circle cx=\"16.5\" cy=\"7\" r=\"2.5\"/><circle cx=\"12\" cy=\"13.5\" r=\"2\"/><path d=\"M3 20c0-3 2-5 4.5-5M21 20c0-3-2-5-4.5-5M9 21c0-2 1.3-3.2 3-3.2s3 1.2 3 3.2\"/>",
+   "sort": 17
+  },
+  {
+   "key": "veterans",
+   "label": "Veterans",
+   "subs": [
+    "VA health care",
+    "Veterans benefits",
+    "Military families"
+   ],
+   "words": [
+    "veteran",
+    "veterans",
+    "va",
+    "veterans affairs",
+    "va health care",
+    "military families",
+    "gi bill"
+   ],
+   "primer": "Covers health care and benefits for people who served in the military, mainly through the Department of Veterans Affairs (VA), and support for military families.",
+   "icon": "<circle cx=\"12\" cy=\"15\" r=\"5.5\"/><path d=\"M8 3h8l-2.2 6.8h-3.6z\"/><path d=\"M12 12.4l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z\"/>",
+   "sort": 18
+  },
+  {
+   "key": "infrastructure",
+   "label": "Infrastructure and transportation",
+   "subs": [
+    "Roads and bridges",
+    "Public transit and rail",
+    "Broadband",
+    "Water systems"
+   ],
+   "words": [
+    "infrastructure",
+    "roads",
+    "bridges",
+    "highways",
+    "transportation",
+    "transit",
+    "rail",
+    "trains",
+    "airports",
+    "broadband",
+    "internet access",
+    "water systems"
+   ],
+   "primer": "Covers roads, bridges, public transit, railways, airports, water systems and high-speed internet, often paid for jointly by federal, state and local governments.",
+   "icon": "<path d=\"M2 18h20M2 12h20M4 12v6M20 12v6M4 12c3-5 13-5 16 0M8 12v6M16 12v6M12 9.3V18\"/>",
+   "sort": 19
+  },
+  {
+   "key": "agriculture",
+   "label": "Agriculture",
+   "subs": [
+    "Farm subsidies",
+    "Farm bill",
+    "Food assistance"
+   ],
+   "words": [
+    "agriculture",
+    "farm",
+    "farms",
+    "farmers",
+    "farm subsidies",
+    "farm bill",
+    "snap",
+    "food stamps",
+    "food assistance",
+    "ranchers"
+   ],
+   "primer": "Covers farming and ranching, farm subsidies and crop insurance, the multi-year farm bill, and food assistance such as SNAP (formerly called food stamps).",
+   "icon": "<path d=\"M12 21V7\"/><path d=\"M12 8c-2.2 0-3.2-2-3.2-4 2.2 0 3.2 2 3.2 4zM12 8c2.2 0 3.2-2 3.2-4-2.2 0-3.2 2-3.2 4zM12 13c-2.2 0-3.2-2-3.2-4 2.2 0 3.2 2 3.2 4zM12 13c2.2 0 3.2-2 3.2-4-2.2 0-3.2 2-3.2 4zM12 18c-2.2 0-3.2-2-3.2-4 2.2 0 3.2 2 3.2 4zM12 18c2.2 0 3.2-2 3.2-4-2.2 0-3.2 2-3.2 4z\"/>",
+   "sort": 20
+  },
+  {
+   "key": "tech",
+   "label": "Technology and AI",
+   "subs": [
+    "AI rules",
+    "Data centers",
+    "Social media and online platforms",
+    "Data privacy",
+    "Cryptocurrency"
+   ],
+   "words": [
+    "ai",
+    "artificial intelligence",
+    "social media",
+    "tiktok",
+    "tiktok ban",
+    "tech",
+    "technology",
+    "big tech",
+    "privacy",
+    "data privacy",
+    "data centers",
+    "crypto",
+    "cryptocurrency",
+    "bitcoin"
+   ],
+   "primer": "Covers artificial intelligence, social media and online platforms, data privacy, cybersecurity, cryptocurrency and computer chips.",
+   "icon": "<rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"1\"/><path d=\"M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4\"/>",
+   "sort": 21
+  },
+  {
+   "key": "speech",
+   "label": "Free speech and media",
+   "subs": [
+    "Free speech",
+    "Press freedom",
+    "Online censorship"
+   ],
+   "words": [
+    "free speech",
+    "freedom of speech",
+    "first amendment",
+    "censorship",
+    "press freedom",
+    "freedom of the press",
+    "media",
+    "journalists"
+   ],
+   "primer": "Covers the First Amendment&rsquo;s protection of speech and the press, government pressure on online platforms, and the rights of journalists.",
+   "icon": "<path d=\"M4 5h16v11H9.5L5 20v-4H4z\"/><path d=\"M8 9.5h8M8 12.5h5\"/>",
+   "sort": 22
+  },
+  {
+   "key": "civil",
+   "label": "Civil rights and race",
+   "subs": [
+    "Voting rights",
+    "Discrimination law",
+    "Diversity programs",
+    "Policing and race"
+   ],
+   "words": [
+    "civil rights",
+    "race",
+    "racism",
+    "racial",
+    "discrimination",
+    "dei",
+    "diversity",
+    "affirmative action",
+    "voting rights act"
+   ],
+   "primer": "Covers laws against discrimination based on race and other characteristics, voting rights, diversity programs, and how they are enforced.",
+   "icon": "<path d=\"M12 3v18M7 21h10M5 7h14\"/><path d=\"M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z\"/>",
+   "sort": 23
+  },
+  {
+   "key": "lgbtq",
+   "label": "LGBTQ policy",
+   "subs": [
+    "Same-sex marriage",
+    "Transgender policy",
+    "Discrimination protections"
+   ],
+   "words": [
+    "lgbtq",
+    "lgbt",
+    "gay",
+    "lesbian",
+    "transgender",
+    "trans",
+    "transgender athletes",
+    "gender affirming care",
+    "same sex marriage",
+    "gay marriage"
+   ],
+   "primer": "Covers laws and policies affecting lesbian, gay, bisexual and transgender people, including marriage, discrimination protections, and policies on transgender people in schools, sports, health care and the military.",
+   "icon": "<path d=\"M3 18a9 9 0 0 1 18 0M6 18a6 6 0 0 1 12 0M9 18a3 3 0 0 1 6 0\"/>",
+   "sort": 24
+  }
+ ],
+ "offices": {
+  "d": [
+   "San Francisco District Attorney (2004–2011)",
+   "California Attorney General (2011–2017)",
+   "U.S. Senator from California (2017–2021)",
+   "Vice President (2021–2025)",
+   "2024 Democratic nominee for President"
+  ],
+  "jeffries": [
+   "New York State Assembly (2007–2012)",
+   "U.S. Representative from New York (2013–present)",
+   "House Democratic Leader (2023–present)"
+  ],
+  "aoc": [
+   "U.S. Representative from New York (2019–present)"
+  ],
+  "schumer": [
+   "New York State Assembly (1975–1980)",
+   "U.S. Representative from New York (1981–1999)",
+   "U.S. Senator from New York (1999–present)",
+   "Senate Democratic Leader (2017–present)"
+  ],
+  "mjohnson": [
+   "Louisiana House of Representatives (2015–2017)",
+   "U.S. Representative from Louisiana (2017–present)",
+   "Speaker of the House (2023–present)"
+  ],
+  "t000250": [
+   "U.S. Representative from South Dakota (1997–2003)",
+   "U.S. Senator from South Dakota (2005–present)",
+   "Senate Majority Leader (2025–present)"
+  ],
+  "r": [
+   "President (2017–2021)",
+   "President (2025–present)"
+  ],
+  "vance": [
+   "U.S. Senator from Ohio (2023–2025)",
+   "Vice President (2025–present)"
+  ]
+ },
+ "related": {
+  "immigration": [
+   "asylum"
+  ],
+  "asylum": [
+   "immigration"
+  ],
+  "israel": [
+   "foreign"
+  ],
+  "foreign": [
+   "israel",
+   "trade"
+  ],
+  "economy": [
+   "trade",
+   "spending"
+  ],
+  "health": [
+   "abortion"
+  ],
+  "abortion": [
+   "health"
+  ],
+  "democracy": [
+   "speech",
+   "civil"
+  ],
+  "crime": [
+   "drugs",
+   "guns"
+  ],
+  "drugs": [
+   "crime"
+  ],
+  "trade": [
+   "economy"
+  ],
+  "spending": [
+   "economy"
+  ]
+ }
+}

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+data/
+site/index.html
+site/site-data.json
+.env
