@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "17 10 * * *"     # every day at 10:17 UTC (about 2 a.m. Pacific)
   workflow_dispatch:          # lets you run it by hand from the Actions tab
+  workflow_run:               # and right after the database setup finishes successfully
+    workflows: ["Set up database (run once)"]
+    types: [completed]
 
 concurrency: daily-update     # never two runs at once
 
@@ -14,6 +17,7 @@ permissions:
 
 jobs:
   daily:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment:
@@ -49,4 +53,5 @@ jobs:
           path: site
       - name: Publish the site
         id: deploy
+        continue-on-error: true   # if Pages isn't switched on yet, the update still succeeds
         uses: actions/deploy-pages@v4

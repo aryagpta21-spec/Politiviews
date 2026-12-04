@@ -2,6 +2,13 @@ name: Set up database (run once)
 
 on:
   workflow_dispatch:
+  push:                       # runs by itself when the database files change (safe to rerun: nothing is duplicated)
+    branches: [main]
+    paths:
+      - "db/**"
+      - "pipeline/politiviews/seed.py"
+      - "pipeline/politiviews/import_site.py"
+      - ".github/workflows/setup-database.yml"
 
 jobs:
   setup:
@@ -12,6 +19,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - name: Check the database secret is set
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add the DATABASE_URL secret first (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
       - name: Create tables, add people and topics, import what's already on the site
         working-directory: pipeline
         env:
