@@ -26,6 +26,16 @@ domain name (about $15 a year, optional) and AI use (a few dollars a month at mo
 5. **First update:** **Actions → Daily update → Run workflow**. When it finishes, the site is live at
    `https://<your-username>.github.io/politiviews/`. After that it updates itself every night.
 
+## What runs by itself
+
+- **Daily update** (every night): new bills, votes and orders; summaries; position groups; glossary terms; rebuilds the site.
+- **Collect Said quotes** (every Monday, `.github/workflows/said.yml`): new speeches and floor remarks for everyone,
+  sorted into topics. See `SAID.md`.
+- **Set up database**: runs again by itself when files in `db/` change; it never duplicates anything.
+
+The site's extra files in `site/` (`said-more.js`, `stances-more.js`, `capitol-aoc.jpg`) are published with it. The
+position groups in `stances-more.js` fill any topic the database hasn't grouped yet.
+
 ## Everyday tasks
 
 - **Add or remove a person:** add them to `db/seed.json` and their Congress ID in `pipeline/politiviews/actions.py`,

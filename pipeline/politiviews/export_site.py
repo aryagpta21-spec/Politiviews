@@ -53,6 +53,16 @@ def load_stances(con):
         return cur.fetchall()
 
 
+def load_glossary(con):
+    """[[term, definition], ...] from the glossary table, or [] if it doesn't exist yet."""
+    with con.cursor() as cur:
+        cur.execute("select to_regclass('glossary') is not null as ok")
+        if not cur.fetchone()["ok"]:
+            return []
+        cur.execute("select term, definition from glossary where not hidden order by lower(term)")
+        return [[r["term"], r["definition"]] for r in cur.fetchall()]
+
+
 def build(con):
     people = store.active_people(con)
     with con.cursor() as cur:
@@ -115,7 +125,7 @@ def stance_data(groups, where, data):
     return out
 
 
-def inject(template, C, DATA, STANCES=None):
+def inject(template, C, DATA, STANCES=None, GLOSS=None):
     page = open(template, encoding="utf-8").read().split("\n")
     i = next(i for i, l in enumerate(page) if l.startswith("var C="))
     j = next(i for i, l in enumerate(page) if l.startswith("var DATA="))
@@ -124,20 +134,24 @@ def inject(template, C, DATA, STANCES=None):
     k = next((i for i, l in enumerate(page) if l.startswith("var STANCES=")), None)
     if k is not None:                                   # templates from before the "By position" view have no line
         page[k] = "var STANCES=" + json.dumps(STANCES or {}, ensure_ascii=False) + ";"
+    g = next((i for i, l in enumerate(page) if l.startswith("var GLOSS_AUTO=")), None)
+    if g is not None and GLOSS:                         # glossary terms; the page shows each only where it is used
+        page[g] = "var GLOSS_AUTO=" + json.dumps(GLOSS, ensure_ascii=False) + ";"
     return "\n".join(page)
 
 
 def export(con, template, out_dir):
     C, DATA, STANCES = build(con)
+    GLOSS = load_glossary(con)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    json.dump({"C": C, "DATA": DATA, "STANCES": STANCES}, open(out_dir / "site-data.json", "w", encoding="utf-8"),
-              ensure_ascii=False)
-    html = inject(template, C, DATA, STANCES)
+    json.dump({"C": C, "DATA": DATA, "STANCES": STANCES, "GLOSS": GLOSS},
+              open(out_dir / "site-data.json", "w", encoding="utf-8"), ensure_ascii=False)
+    html = inject(template, C, DATA, STANCES, GLOSS)
     (out_dir / "index.html").write_text(html, encoding="utf-8")
     n = sum(len(t["said"]) + len(t["did"]) for p in DATA.values() for t in p["topics"].values())
     return {"people": len(C), "entries_on_site": n, "position_groups": sum(len(v) for v in STANCES.values()),
-            "site_bytes": len(html)}
+            "glossary_terms": len(GLOSS), "site_bytes": len(html)}
 
 
 def main():

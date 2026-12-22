@@ -1,11 +1,12 @@
 """The daily job: collect new official records for active people, store them, summarize what's new, group shared
-positions, export the site.
+positions, define new glossary terms, export the site.
 
   python -m politiviews.daily --bulk data/billstatus [--download] [--no-ai]
 
-Environment: DATABASE_URL (required), ANTHROPIC_API_KEY (for summaries and position groups), PV_MONTHLY_BUDGET (USD,
-default 10). Only people with people.active = true are collected. Everything is safe to rerun: records already stored
-are skipped, and position groups are rebuilt only for topics whose entries changed.
+Environment: DATABASE_URL (required), ANTHROPIC_API_KEY (for summaries, position groups and glossary definitions),
+PV_MONTHLY_BUDGET (USD, default 10). Only people with people.active = true are collected. Everything is safe to rerun:
+records already stored are skipped, position groups are rebuilt only for topics whose entries changed, and glossary
+terms are defined once.
 """
 import argparse
 import datetime as dt
@@ -14,6 +15,7 @@ import time
 from pathlib import Path
 
 from . import actions as A
+from . import glossary
 from . import stances
 from . import store
 from . import summarize as SUM
@@ -102,6 +104,7 @@ def main():
     t0 = time.time()
     con = store.connect()
     store.apply_schema(con, ROOT / "db" / "schema_stances.sql")      # adds the position tables if missing
+    glossary.apply_schema(con)                                       # adds the glossary tables if missing
     rid = store.start_run(con, "daily")
     people = store.active_people(con)
     print("active:", ", ".join(p["name"] for p in people))
@@ -112,6 +115,11 @@ def main():
     stats = {"new_actions": collect_actions(con, a.bulk)}
     stats["new_summaries"] = 0 if a.no_ai else summarize_new(con, a.bulk, budget)
     stats["position_topics_rebuilt"] = 0 if a.no_ai else stances.update(con, budget)
+    if a.no_ai:
+        glossary.seed(con)
+        stats["glossary_candidates"] = glossary.find_candidates(con)
+    else:
+        stats.update(glossary.update(con, budget))
     stats["said"] = "statement collectors run separately (phase 2)"
     stats.update(export(con, ROOT / "site" / "template.html", Path(a.out)))
     stats["seconds"] = round(time.time() - t0)

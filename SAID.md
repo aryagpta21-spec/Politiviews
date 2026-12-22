@@ -1,0 +1,36 @@
+# Collecting "Said" quotes
+
+One command collects quotes for everyone on every topic:
+
+    cd pipeline
+    python -m politiviews.said                 # everyone, saves to the database
+    python -m politiviews.said --people r,d    # just some people
+    python -m politiviews.said --no-ai         # rules only, no AI cost
+    python -m politiviews.said --no-db --out ../site/said-more.js   # no database: write the site add-on file
+
+It also runs by itself every Monday (`.github/workflows/said.yml`), or any time from the Actions tab
+("Run workflow", optionally with a list of people).
+
+## How it works
+1. **List** documents where each person speaks: presidential documents (GovInfo), the American Presidency
+   Project, and the Congressional Record (floor speeches, found by each member's Bioguide ID).
+2. **Fetch** only documents not seen before. Downloads are cached in `data/said_cache/`, so later runs are fast.
+3. **Mine**: `quote_miner.py` takes short passages spoken by that person (never by reporters or other speakers),
+   sorts them into the 25 topics with the keyword rules in `topics.py`, ranks them (clear positions, specifics),
+   and drops greetings, tributes, near-duplicates and lines about opponents. Every quote is an exact excerpt.
+4. **Review (optional AI)**: with `ANTHROPIC_API_KEY` set, Claude Haiku reads the top 30 candidates per person and
+   topic and keeps up to 10 that show the person's own position, within `PV_MONTHLY_BUDGET`. About 200 small
+   calls for 8 people; spending is logged in `ai_spend` as `said_review`. Without a key, the rule ranking is used.
+5. **Save** as `said` entries in the database; `export_site.py` then puts them on the site.
+
+## Adding a person
+Add one line to `SAID_SOURCES` in `said.py` with their sources and roles (for the context line), e.g.
+
+    "newid": {"name": "Smith", "crec": "S000123", "roles": [("2025-01-03", None, "As a senator, Smith")]},
+
+`app` (Presidency Project page name and speaker labels) and `dcpd` (presidential terms) are the other sources.
+
+## Known gaps
+- House leaders speak rarely on the floor; their press releases (adapter `press.py`) should be added as a source.
+- Vance's Vice President remarks are mostly on whitehouse.gov, which isn't a source yet.
+- First run downloads a lot (each Congressional Record day index is about 3 MB). Later runs only fetch new days.

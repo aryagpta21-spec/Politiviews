@@ -1,0 +1,52 @@
+name: Collect Said quotes (weekly)
+
+# Finds new speeches, statements and floor remarks for every active person, picks quotes for every topic,
+# saves them to the database, and rebuilds the site files. Downloads are cached between runs, so after the
+# first run (which takes longest) it only processes new documents.
+on:
+  schedule:
+    - cron: "41 9 * * 1"        # Mondays, 09:41 UTC
+  workflow_dispatch:
+    inputs:
+      people:
+        description: "Comma-separated ids (blank = everyone), e.g. r,d,vance"
+        required: false
+        default: ""
+
+jobs:
+  said:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Restore download cache
+        uses: actions/cache@v4
+        with:
+          path: data/said_cache
+          key: said-cache-${{ github.run_id }}
+          restore-keys: said-cache-
+      - name: Collect and pick quotes
+        working-directory: pipeline
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PV_MONTHLY_BUDGET: ${{ vars.PV_MONTHLY_BUDGET || '10' }}
+        run: |
+          if [ -n "${{ github.event.inputs.people }}" ]; then
+            python -m politiviews.said --people "${{ github.event.inputs.people }}"
+          else
+            python -m politiviews.said
+          fi
+      - name: Rebuild site files
+        working-directory: pipeline
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m politiviews.export_site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site/
