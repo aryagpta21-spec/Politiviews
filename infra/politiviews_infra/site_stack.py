@@ -3,6 +3,8 @@
 - The bucket is never public. CloudFront reads it through Origin Access Control (OAC).
 - CloudFront compresses the page (the 1.7 MB index.html shrinks a lot) and forces HTTPS.
 - With a domain: a certificate (ACM, checked through DNS) and Route 53 records (IPv4 + IPv6).
+- The read API at /api/*: a Lambda function only CloudFront can call. CloudFront keeps each answer until the
+  next deploy clears the cache, so the database is asked once per answer per update (see api.py).
 - A role that only GitHub Actions in this repository's matching GitHub environment can use. It can upload
   to this one bucket and clear this one distribution's cache, and nothing else.
 """
@@ -18,6 +20,7 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from .api import ReadApi
 from .github_stack import github_provider_arn
 
 
@@ -65,6 +68,19 @@ class SiteStack(cdk.Stack):
                 cloudfront.ResponseCustomHeader(header="X-Robots-Tag", value="noindex, nofollow", override=True)]),
         )
 
+        api = ReadApi(self, "Api", env_name=env_name)
+        # API answers stay cached until a deploy clears them (the Lambda asks for that with s-maxage). Nothing from
+        # the visitor's request is part of the cache key except the path, so every visitor shares the same answers.
+        api_cache = cloudfront.CachePolicy(
+            self, "ApiCache",
+            comment=f"PolitiViews {env_name} API: cached until the next deploy clears it",
+            default_ttl=cdk.Duration.days(1), min_ttl=cdk.Duration.seconds(0), max_ttl=cdk.Duration.days(365),
+            enable_accept_encoding_gzip=True, enable_accept_encoding_brotli=True,
+            header_behavior=cloudfront.CacheHeaderBehavior.none(),
+            cookie_behavior=cloudfront.CacheCookieBehavior.none(),
+            query_string_behavior=cloudfront.CacheQueryStringBehavior.none(),
+        )
+
         dist = cloudfront.Distribution(
             self, "Site",
             comment=f"PolitiViews {env_name}",
@@ -77,10 +93,14 @@ class SiteStack(cdk.Stack):
                 cache_policy=cloudfront.CachePolicy.CACHING_OPTIMIZED,
                 response_headers_policy=headers,
             ),
-            # A missing file shows the home page instead of an S3 error.
-            error_responses=[cloudfront.ErrorResponse(http_status=s, response_http_status=200,
-                                                      response_page_path="/index.html", ttl=cdk.Duration.minutes(1))
-                             for s in (403, 404)],
+            additional_behaviors={"/api/*": cloudfront.BehaviorOptions(
+                origin=origins.FunctionUrlOrigin.with_origin_access_control(api.url),
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                allowed_methods=cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+                compress=True,
+                cache_policy=api_cache,
+                response_headers_policy=headers,
+            )},
             price_class=cloudfront.PriceClass.PRICE_CLASS_100,  # North America and Europe edges: the cheapest tier
             http_version=cloudfront.HttpVersion.HTTP2_AND_3,
             # Only applies with your own certificate; CloudFront's default address has a fixed policy.
@@ -121,4 +141,6 @@ class SiteStack(cdk.Stack):
         cdk.CfnOutput(self, "AwsRoleArn", value=role.role_arn, description="GitHub variable AWS_ROLE_ARN")
         cdk.CfnOutput(self, "SiteBucketName", value=bucket.bucket_name, description="GitHub variable SITE_BUCKET")
         cdk.CfnOutput(self, "DistributionId", value=dist.distribution_id, description="GitHub variable DISTRIBUTION_ID")
+        cdk.CfnOutput(self, "ApiFunctionName", value=api.function.function_name,
+                      description="Lambda behind /api/* (its logs are in CloudWatch under this name)")
         cdk.CfnOutput(self, "SiteAddress", value=url, description="GitHub variable SITE_URL")

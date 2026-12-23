@@ -5,6 +5,9 @@ name: Deploy site to AWS
 #   push to main (site changes), or the nightly run -> production  page rebuilt from the database
 #   Actions tab > Run workflow                      -> you choose
 # Until infra/README.md is done for an environment, runs finish without deploying anything.
+#
+# The page loads its data from /api/* (a Lambda behind CloudFront) when that API answers. If it doesn't (not set up
+# yet, or the database is unreachable), the deploy keeps the data inside the page instead, and says so.
 
 on:
   push:
@@ -81,6 +84,8 @@ jobs:
           fi
           cp site/index.html site/said-more.js site/stances-more.js site/capitol-aoc.jpg public/
           grep -q '<title>PolitiViews</title>' public/index.html || { echo "::error::Built page has no PolitiViews title"; exit 1; }
+          # The same page without its data, which loads it from /api/* instead (used if the API answers; see below).
+          (cd pipeline && python3 -m politiviews.api_page ../public/index.html "$RUNNER_TEMP/api-page.html")
           ls -la public
 
       - uses: aws-actions/configure-aws-credentials@v4
@@ -89,6 +94,20 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           role-session-name: politiviews-${{ github.run_id }}
           aws-region: us-east-1
+
+      - name: Use the API page if the API answers
+        id: mode
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          url="${SITE_URL%/}"
+          if curl -sf --max-time 45 "$url/api/people" -o "$RUNNER_TEMP/people.json" \
+             && jq -e '.people | length > 0' "$RUNNER_TEMP/people.json" > /dev/null 2>&1; then
+            cp "$RUNNER_TEMP/api-page.html" public/index.html
+            echo "mode=api" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The read API at $url/api/people didn't answer with data, so this deploy keeps the data inside the page. See infra/README.md, 'The read API'."
+            echo "mode=embedded" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload to S3
         if: steps.ready.outputs.ok == 'true'
@@ -105,6 +124,25 @@ jobs:
           id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*" \
                --query Invalidation.Id --output text)
           aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$id"
+
+      - name: Load every API answer once, so visitors get them from the cache
+        id: warm
+        if: steps.ready.outputs.ok == 'true' && steps.mode.outputs.mode == 'api'
+        run: |
+          url="${SITE_URL%/}"
+          start=$SECONDS
+          curl -sf --max-time 45 "$url/api/people" -o "$RUNNER_TEMP/people.json" || { echo "::error::/api/people failed after the deploy"; exit 1; }
+          ids=$(jq -r '.people[].id' "$RUNNER_TEMP/people.json")
+          bad=""; n=0
+          for id in $ids; do
+            n=$((n + 1))
+            code=$(curl -s --max-time 45 -o /dev/null -w '%{http_code}' "$url/api/person/$id" || true)
+            [ "$code" = "200" ] || bad="$bad $id:$code"
+          done
+          secs=$((SECONDS - start))
+          again=$(curl -s -o /dev/null -D - "$url/api/people" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-cache"{print $2}')
+          echo "api=$n people, all answers loaded in ${secs}s; second request: ${again:-unknown}" >> "$GITHUB_OUTPUT"
+          [ -z "$bad" ] || { echo "::error::Some person records didn't load:$bad"; exit 1; }
 
       - name: Check the live copy
         id: check
@@ -131,6 +169,8 @@ jobs:
             echo "- Compression: ${enc:-none}"
             echo "- Files:$files"
             echo "- Plain http redirects: $([ "$http" = "301" ] && echo yes || echo "no ($http)")"
+            if [ "${{ steps.mode.outputs.mode }}" = "api" ]; then echo "- Data: from the read API (${{ steps.warm.outputs.api }})"
+            else echo "- Data: built into the page (the read API didn't answer)"; fi
             echo "- Commit: ${GITHUB_SHA::7}"
           } | tee -a "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/summary.md"
           [ -n "$ok" ] || { echo "::error::The live page doesn't match this build"; exit 1; }
