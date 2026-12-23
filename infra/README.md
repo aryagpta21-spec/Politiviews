@@ -1,28 +1,29 @@
-# PolitiViews on AWS: phase 1 (the website)
+# PolitiViews on AWS
 
-This puts the site on **Amazon S3 + CloudFront**, with a **staging** copy for previews and a **production** copy for
-the public. GitHub Actions deploys both. It signs in to AWS with GitHub's OIDC token, so **no AWS keys are stored
-anywhere**.
+Everything runs in your AWS account, defined in code here (AWS CDK) and deployed by GitHub Actions. GitHub Actions
+signs in with GitHub's OIDC token, so **no AWS keys are stored anywhere**.
 
-| Copy | Gets deployed when | Page comes from |
+| Copy | Gets deployed when | What visitors get |
 |---|---|---|
-| staging | you push a branch that changes `site/` | `site/template.html` on that branch (no database needed) |
-| production | a change to `site/` is merged into `main`, and after every nightly update | rebuilt from the database |
+| staging | you push a branch that changes `site/` | the page from that branch, data from the read API |
+| production | a change to `site/` is merged into `main` | the page, data from the read API (refreshed by every nightly job) |
 
-What gets created in your AWS account (all in **us-east-1**, N. Virginia, because CloudFront certificates must live there):
+What gets created (all in **us-east-1**, N. Virginia, because CloudFront certificates must live there):
 
 | Stack | What's in it |
 |---|---|
-| `PolitiViews-GitHub` | GitHub's OIDC sign-in for the account (one per account) |
-| `PolitiViews-Staging` | private S3 bucket, CloudFront distribution, a deploy role only the `staging` GitHub environment can use; hidden from search engines |
+| `PolitiViews-GitHub` | GitHub's OIDC sign-in for the account. This account already had one, so it's skipped (see step 3) |
+| `PolitiViews-Data` | VPC, Aurora Serverless v2 database, the nightly and weekly jobs on Fargate (phase 3, below) |
+| `PolitiViews-Staging` | private S3 bucket, CloudFront distribution, the read API, a deploy role only the `staging` GitHub environment can use; hidden from search engines |
 | `PolitiViews-Production` | the same for `production`; the bucket keeps 30 days of old file versions so a bad deploy can be rolled back |
 
 Each deploy role can only upload to its own bucket and clear its own CloudFront cache. The buckets are never
-public: only their CloudFront distribution can read them.
+public: only their CloudFront distribution can read them. The read API can only be called through CloudFront, and
+the database only accepts connections from the read API and the jobs.
 
 ---
 
-## One-time setup (about 20 minutes)
+## One-time setup: the website (about 20 minutes)
 
 You run these commands yourself in **AWS CloudShell**, a terminal inside the AWS console that's already signed in
 as you. Nothing needs installing on your computer, and no keys leave AWS.
@@ -154,85 +155,125 @@ with your email address. AWS emails you if spending heads past it.
 4. Update `SITE_URL` in both GitHub environments to the new addresses.
 5. When the AWS site works at the domain, you can turn off GitHub Pages (**Settings → Pages**).
 
-## The read API (the page loads its data from /api)
+## Phase 3: the database and the jobs move to AWS
 
-Each site copy has a Lambda function behind CloudFront at `/api/*`:
+What this adds (the `PolitiViews-Data` stack, plus the read API in each site stack):
 
-| Address | What it returns |
+| Part | What it is |
 |---|---|
-| `/api/people` | people, position groups and glossary terms |
-| `/api/person/{id}` | one person's record (e.g. `/api/person/r`) |
-| `/api/health` | `{"ok":true}` without touching the database |
+| Database | **Aurora PostgreSQL 17, Serverless v2, 0 to 2 ACU.** It pauses after 10 minutes with no connections and wakes in up to about 15 seconds when one arrives. Encrypted, 7 days of backups, deletion protection, final snapshot if the stack is ever deleted. |
+| Network | A small VPC: private subnets for the database and the read API, public subnets for the jobs. **No NAT gateway** (it would cost more than everything else combined). |
+| Jobs | ECS Fargate (arm64). Each run downloads this repository from GitHub and runs the same code GitHub Actions ran. **Nightly at 10:17 UTC** (`daily`), **Mondays at 09:41 UTC** (`weekly`). After writing, a job clears the sites' caches and loads every API answer once. |
+| Read API | `/api/people`, `/api/person/{id}`, `/api/health`: a Lambda behind CloudFront in the private subnets. It logs in to Aurora as the read-only user `pv_api` **with IAM**, so no password is stored. CloudFront keeps answers until the next job or deploy clears them. |
 
-The function builds its answers with the same code as the nightly export, so the API and the old built-in page
-always agree. CloudFront keeps every answer until the next deploy clears the cache, and the deploy then loads each
-answer once. So visitors are served from the cache, and the database is only asked once per answer per update. Only
-CloudFront can call the function: its address requires AWS sign-in, which only this site's CloudFront has.
+Visitors never wait for the database: they get the cached API answers, and the database only wakes for the jobs and
+for the first request after each update.
 
-Until the API answers, deploys keep the data inside the page and print a warning, so the site never breaks.
+### Set it up (about 45 minutes, mostly waiting)
 
-### Set it up (once, about 10 minutes)
+Do these in order, in CloudShell, from your `politiviews` folder. Nothing changes for visitors until step 6.
 
-1. **Store the database address in AWS**, in CloudShell. This is the same connection string as the
-   `DATABASE_URL` secret in GitHub: the Supabase **Session pooler** string with your password filled in. It starts
-   with `postgresql://postgres.` and contains `pooler.supabase.com`. When asked, paste it and press Enter. Nothing
-   appears while you paste (on purpose), and it isn't saved in the shell history:
+1. **Create everything** (about 20 to 30 minutes; creating Aurora takes the longest):
 
    ```bash
-   read -rsp 'Paste the database connection string, then press Enter: ' PV_DB; echo
-   aws ssm put-parameter --name /politiviews/database-url --type SecureString --value "$PV_DB" --overwrite && unset PV_DB && echo saved
+   cd ~/politiviews && git pull && cd infra && npx aws-cdk@2 deploy --all && cd ..
    ```
 
-   To check it's stored, without showing it:
-   `aws ssm get-parameter --name /politiviews/database-url --query 'Parameter.[Name,Type,Version]' --output text`
-
-2. **Add the API to both site copies:**
+2. **Tell AWS where the old database is, once, for the copy.** This is your Supabase **Session pooler** connection
+   string with your password filled in: Supabase → your project → **Connect** → **Session pooler**, then put your
+   password in place of `[YOUR-PASSWORD]`. When asked, paste it and press Enter. Nothing appears while you paste
+   (on purpose):
 
    ```bash
-   cd ~/politiviews/infra && git pull && npx aws-cdk@2 deploy --all
+   read -rsp 'Paste the Supabase connection string, then press Enter: ' PV_DB; echo
+   aws ssm put-parameter --name /politiviews/supabase-url --type SecureString --value "$PV_DB" --overwrite && unset PV_DB && echo saved
    ```
 
-   This packages the function with pip (no Docker needed) and adds `/api/*` to CloudFront. It takes about 5 to
-   10 minutes, mostly CloudFront.
-
-3. **Check it answers:**
+3. **Optional: the Claude API key**, so the nightly job keeps writing summaries and position groups (without it,
+   everything else still runs). Same kind of prompt; paste a key from console.anthropic.com:
 
    ```bash
-   curl -s https://politiviews.org/api/health; echo
-   curl -s https://politiviews.org/api/people | head -c 300; echo
+   read -rsp 'Paste the Claude API key, then press Enter: ' PV_KEY; echo
+   aws ssm put-parameter --name /politiviews/anthropic-api-key --type SecureString --value "$PV_KEY" --overwrite && unset PV_KEY && echo saved
    ```
 
-4. **Switch the page over:** run **Actions → Deploy site to AWS** for `staging`, then `production`. The run summary
-   should say **Data: from the read API (8 people, ...)**. From then on, every deploy (including the nightly one)
-   uses the API.
+4. **Copy the data from Supabase into Aurora** (a few minutes):
 
-### Optional, safer: a read-only database login for the API
+   ```bash
+   infra/run-job.sh copy
+   ```
 
-The API only reads, so it can use a login that can't change anything. In Supabase, open the **SQL editor** and run
-this, with a long password of your own:
+   The log ends with a table-by-table row count. It must say **"Done: every table matches."** The copy refuses
+   to run twice, so it can't duplicate anything.
 
-```sql
-create role pv_api login password 'CHOOSE-A-LONG-PASSWORD';
-grant usage on schema public to pv_api;
-grant select on all tables in schema public to pv_api;
-alter default privileges for role postgres in schema public grant select on tables to pv_api;
-```
+5. **Load the API's answers:**
 
-Then store a connection string that uses it, with step 1 again. It's the same string as `DATABASE_URL`, but the user
-becomes `pv_api.<your project ref>` (the part after `postgres.` in the original) and the password is the new one.
+   ```bash
+   infra/run-job.sh refresh
+   curl -s https://politiviews.org/api/people | head -c 200; echo
+   ```
+
+   `refresh` should end with "8 people loaded" for production and staging, and `curl` should print the start of
+   the people list.
+
+6. **Switch the page to the API:** in GitHub, **Actions → Deploy site to AWS → Run workflow**, first `staging`, then
+   `production`. Each run summary should say **"Data: from the read API (8 people …)"**.
+
+7. **Hand the jobs over to AWS:** in GitHub, **Settings → Secrets and variables → Actions → Variables → New
+   repository variable**: name `PV_JOBS_ON_AWS`, value `true`. That stops GitHub's nightly, weekly and database
+   jobs. From then on AWS runs them, and production deploys no longer touch Supabase.
+
+8. **Optional: run tonight's update now**, to see it work end to end (10 to 40 minutes):
+
+   ```bash
+   infra/run-job.sh daily
+   ```
+
+### Later, once it's been running well for a couple of weeks
+
+- Remove the old address: `aws ssm delete-parameter --name /politiviews/supabase-url`
+- Delete the GitHub secret `DATABASE_URL`, and pause or delete the Supabase project.
+
+Until you do, going back is easy: set `PV_JOBS_ON_AWS` to `false` and GitHub's jobs resume on Supabase. Anything the
+AWS jobs collected in the meantime would only be in Aurora.
+
+### Everyday commands
+
+| Command | What it does |
+|---|---|
+| `infra/run-job.sh daily` | run the nightly update now |
+| `infra/run-job.sh weekly` | collect Said quotes now |
+| `infra/run-job.sh refresh` | clear the caches and reload the API answers |
+| `infra/run-job.sh setup` | fill an **empty** Aurora from the repository, instead of copying |
+
+Each prints the job's log when it finishes. Logs are also in CloudWatch, under the `JobLogGroup` output of
+`PolitiViews-Data`. A scheduled run that fails shows there, and in **ECS → Clusters → (the jobs cluster) → Tasks
+→ Stopped**.
 
 ### If the API doesn't answer
 
-- `curl https://politiviews.org/api/health` fails: the CDK deploy in step 2 hasn't finished, or didn't include the API.
-- `/api/health` works but `/api/people` says "temporarily unavailable": the function can't reach the database. Read
-  its log (the `ApiFunctionName` output of the deploy):
-  `aws logs tail /aws/lambda/FUNCTION-NAME --since 30m`
-  The usual causes are a missing or mistyped `/politiviews/database-url` (step 1), or a paused Supabase project.
+- `curl https://politiviews.org/api/health` fails: the deploy in step 1 isn't finished.
+- `/api/health` works but `/api/people` says "temporarily unavailable": the function can't read the database.
+  Usually the data hasn't been copied yet (step 4). Read the function's log (`ApiFunctionName` output of each site
+  stack): `aws logs tail /aws/lambda/FUNCTION-NAME --since 30m`
+- Until the API answers, deploys keep the data inside the page and print a warning, so visitors never get a broken
+  page.
 
-### Preview locally
+### About cost
+
+With no NAT gateway and Aurora at 0 ACU when idle, the steady costs are small:
+- the database secret in Secrets Manager
+- Aurora storage and backups (the data is about 11 MB)
+- a few minutes of Fargate each night
+- Lambda and CloudFront, mostly within the free tiers at this traffic
+
+Keep the **budget alert** from step 8 of the one-time setup, and check **Billing → Cost Explorer** after the first
+week.
+
+### Preview the API page locally
 
 ```bash
-(cd pipeline && python -m politiviews.export_site)   # builds site/index.html from the database
+(cd pipeline && python -m politiviews.export_site)   # builds site/index.html from a local database
 mkdir -p /tmp/site && (cd pipeline && python -m politiviews.api_page ../site/index.html /tmp/site/index.html)
 cp site/said-more.js site/stances-more.js site/capitol-aoc.jpg /tmp/site/
 DATABASE_URL=postgresql://... python3 infra/api/local_server.py 8000 /tmp/site   # then open http://127.0.0.1:8000
@@ -275,6 +316,4 @@ npx aws-cdk@2 synth -c domain=politiviews.org -c hosted_zone_id=Z0000000000TEST 
 
 - **Phase 2:** "Report an error" flags and editor tools on the public site. Lambda function URLs signed with a Cognito
   identity: guest identities for public actions, signed-in editors for the rest. Stored in DynamoDB.
-- **Phase 3:** the nightly and weekly jobs on ECS Fargate, with the database on Aurora Serverless v2 (scales to 0).
-  The read API moves to Aurora through the RDS Data API.
 - **Read API, next steps:** answers per topic, then search on the server, so the page loads only what's needed.

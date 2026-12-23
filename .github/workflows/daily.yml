@@ -1,4 +1,5 @@
 name: Daily update
+# Once the jobs run on AWS (infra/README.md, phase 3), set the repository variable PV_JOBS_ON_AWS to true and this stops.
 
 on:
   schedule:
@@ -17,7 +18,7 @@ permissions:
 
 jobs:
   daily:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: vars.PV_JOBS_ON_AWS != 'true' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment:

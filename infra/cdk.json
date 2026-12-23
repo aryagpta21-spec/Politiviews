@@ -111,6 +111,7 @@
     "@aws-cdk/aws-stepfunctions-tasks:evaluateExpressionDedicatedFunction": true,
     "@aws-cdk/aws-iam:importedUserAndGroupStackSafeDefaultPolicyName": true,
     "@aws-cdk/aws-stepfunctions-tasks:callAwsServiceCrossRegionDedicatedFunction": true,
-    "@aws-cdk/aws-events-targets:awsApiDedicatedFunction": true
+    "@aws-cdk/aws-events-targets:awsApiDedicatedFunction": true,
+    "@aws-cdk/core:defaultCrossStackReferences": "strong"
   }
 }

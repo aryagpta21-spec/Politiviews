@@ -4,7 +4,7 @@
   The code is infra/api/handler.py plus the pipeline package, so the API builds data exactly like the nightly export.
 - Its function URL requires AWS sign-in (AWS_IAM). Only this stack's CloudFront distribution signs requests to it,
   through Origin Access Control, so nobody can call the function directly.
-- It reads the database address from SSM Parameter Store, from a SecureString you create once (infra/README.md).
+- It runs in the data stack's private subnets and logs in to Aurora as a read-only user with IAM (no password).
 """
 import shutil
 import subprocess
@@ -13,13 +13,12 @@ from pathlib import Path
 
 import aws_cdk as cdk
 import jsii
-from aws_cdk import aws_iam as iam, aws_lambda as lambda_, aws_logs as logs
+from aws_cdk import aws_ec2 as ec2, aws_lambda as lambda_, aws_logs as logs
 from constructs import Construct
 
 REPO = Path(__file__).resolve().parents[2]
 API_SRC = REPO / "infra" / "api"
 PIPELINE_PKG = REPO / "pipeline" / "politiviews"
-DB_PARAM = "/politiviews/database-url"
 PACKAGES = ["psycopg[binary]>=3.1,<4", "requests>=2.31,<3"]
 
 
@@ -41,10 +40,9 @@ class _PipBundle:
 
 
 class ReadApi(Construct):
-    def __init__(self, scope: Construct, cid: str, *, env_name: str):
+    def __init__(self, scope: Construct, cid: str, *, env_name: str, data):
         super().__init__(scope, cid)
-        stack = cdk.Stack.of(self)
-        param_arn = f"arn:{stack.partition}:ssm:{stack.region}:{stack.account}:parameter{DB_PARAM}"
+        from .data_stack import API_DB_USER, DB_NAME
 
         self.function = lambda_.Function(
             self, "Function",
@@ -59,10 +57,13 @@ class ReadApi(Construct):
                 command=["bash", "-c", "echo 'Local packaging failed; see the error above.' && exit 1"],
                 local=_PipBundle())),
             memory_size=1024,          # more memory also means more CPU: the data build finishes faster
-            timeout=cdk.Duration.seconds(30),
-            environment={"PV_DB_PARAM": DB_PARAM},
+            timeout=cdk.Duration.seconds(55),   # Aurora may need ~15 s to resume; CloudFront waits up to 60 s
+            vpc=data.vpc, vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PRIVATE_ISOLATED),
+            security_groups=[data.api_sg],
+            environment={"PV_DB_HOST": data.db_host, "PV_DB_PORT": "5432", "PV_DB_NAME": DB_NAME,
+                         "PV_DB_USER": API_DB_USER},
             log_group=logs.LogGroup(self, "Logs", retention=logs.RetentionDays.ONE_MONTH,
                                     removal_policy=cdk.RemovalPolicy.DESTROY),
         )
-        self.function.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[param_arn]))
+        data.cluster.grant_connect(self.function, API_DB_USER)
         self.url = self.function.add_function_url(auth_type=lambda_.FunctionUrlAuthType.AWS_IAM)
