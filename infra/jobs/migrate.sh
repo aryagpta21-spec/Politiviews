@@ -5,11 +5,13 @@
 set -eu
 
 say() { echo "[copy] $*"; }
-API_USER="${PV_API_DB_USER:-pv_api}"
+# (No dollar-brace variables in this file: CloudFormation would read them as placeholders, since the script goes into the template.)
+API_USER=$(printenv PV_API_DB_USER || echo pv_api)
+POLICY="$API_USER"_read
 
 say "Waking Aurora and checking it's empty..."
 n=$(psql -tAc "select count(*) from information_schema.tables where table_schema = 'public'")
-if [ "$n" != "0" ] && [ "${PV_FORCE:-}" != "yes" ]; then
+if [ "$n" != "0" ] && [ "$(printenv PV_FORCE || true)" != "yes" ]; then
   say "Aurora already has $n tables, so nothing was copied. (To copy anyway, run with PV_FORCE=yes.)"
   exit 1
 fi
@@ -38,8 +40,8 @@ alter default privileges in schema public grant select on tables to $API_USER;
 do \$\$ declare t text; begin
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
            where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relrowsecurity loop
-    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t and policyname = '${API_USER}_read') then
-      execute format('create policy %I on public.%I for select to $API_USER using (true)', '${API_USER}_read', t);
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t and policyname = '$POLICY') then
+      execute format('create policy %I on public.%I for select to $API_USER using (true)', '$POLICY', t);
     end if;
   end loop;
 end \$\$;
