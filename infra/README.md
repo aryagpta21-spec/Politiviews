@@ -257,8 +257,15 @@ Each prints the job's log when it finishes. Logs are also in CloudWatch, under t
 
 - `curl https://politiviews.org/api/health` fails: the deploy in step 1 isn't finished.
 - `/api/health` works but `/api/people` says "temporarily unavailable": the function can't read the database.
-  Usually the data hasn't been copied yet (step 4). Read the function's log (`ApiFunctionName` output of each site
-  stack): `aws logs tail /aws/lambda/FUNCTION-NAME --since 30m`
+  Usually the data hasn't been copied yet (step 4). To see the exact reason, ask the function directly and read
+  the end of its log:
+
+  ```bash
+  fn=$(aws cloudformation describe-stacks --stack-name PolitiViews-Production --query "Stacks[0].Outputs[?OutputKey=='ApiFunctionName'].OutputValue" --output text)
+  aws lambda invoke --function-name "$fn" --cli-binary-format raw-in-base64-out \
+    --payload '{"rawPath":"/api/people","requestContext":{"http":{"method":"GET"}}}' \
+    --log-type Tail --query LogResult --output text /tmp/out.json | base64 -d | tail -15
+  ```
 - Until the API answers, deploys keep the data inside the page and print a warning, so visitors never get a broken
   page.
 
