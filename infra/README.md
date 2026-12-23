@@ -154,6 +154,85 @@ with your email address. AWS emails you if spending heads past it.
 4. Update `SITE_URL` in both GitHub environments to the new addresses.
 5. When the AWS site works at the domain, you can turn off GitHub Pages (**Settings → Pages**).
 
+## The read API (the page loads its data from /api)
+
+Each site copy has a Lambda function behind CloudFront at `/api/*`:
+
+| Address | What it returns |
+|---|---|
+| `/api/people` | people, position groups and glossary terms |
+| `/api/person/{id}` | one person's record (e.g. `/api/person/r`) |
+| `/api/health` | `{"ok":true}` without touching the database |
+
+The function builds its answers with the same code as the nightly export, so the API and the old built-in page
+always agree. CloudFront keeps every answer until the next deploy clears the cache, and the deploy then loads each
+answer once. So visitors are served from the cache, and the database is only asked once per answer per update. Only
+CloudFront can call the function: its address requires AWS sign-in, which only this site's CloudFront has.
+
+Until the API answers, deploys keep the data inside the page and print a warning, so the site never breaks.
+
+### Set it up (once, about 10 minutes)
+
+1. **Store the database address in AWS**, in CloudShell. This is the same connection string as the
+   `DATABASE_URL` secret in GitHub. Paste it when the command waits; it isn't shown or saved in the shell history:
+
+   ```bash
+   read -rs PV_DB && aws ssm put-parameter --name /politiviews/database-url --type SecureString \
+     --value "$PV_DB" --overwrite && unset PV_DB && echo saved
+   ```
+
+2. **Add the API to both site copies:**
+
+   ```bash
+   cd ~/politiviews/infra && git pull && npx aws-cdk@2 deploy --all
+   ```
+
+   This packages the function with pip (no Docker needed) and adds `/api/*` to CloudFront. It takes about 5 to
+   10 minutes, mostly CloudFront.
+
+3. **Check it answers:**
+
+   ```bash
+   curl -s https://politiviews.org/api/health; echo
+   curl -s https://politiviews.org/api/people | head -c 300; echo
+   ```
+
+4. **Switch the page over:** run **Actions → Deploy site to AWS** for `staging`, then `production`. The run summary
+   should say **Data: from the read API (8 people, ...)**. From then on, every deploy (including the nightly one)
+   uses the API.
+
+### Optional, safer: a read-only database login for the API
+
+The API only reads, so it can use a login that can't change anything. In Supabase, open the **SQL editor** and run
+this, with a long password of your own:
+
+```sql
+create role pv_api login password 'CHOOSE-A-LONG-PASSWORD';
+grant usage on schema public to pv_api;
+grant select on all tables in schema public to pv_api;
+alter default privileges for role postgres in schema public grant select on tables to pv_api;
+```
+
+Then store a connection string that uses it, with step 1 again. It's the same string as `DATABASE_URL`, but the user
+becomes `pv_api.<your project ref>` (the part after `postgres.` in the original) and the password is the new one.
+
+### If the API doesn't answer
+
+- `curl https://politiviews.org/api/health` fails: the CDK deploy in step 2 hasn't finished, or didn't include the API.
+- `/api/health` works but `/api/people` says "temporarily unavailable": the function can't reach the database. Read
+  its log (the `ApiFunctionName` output of the deploy):
+  `aws logs tail /aws/lambda/FUNCTION-NAME --since 30m`
+  The usual causes are a missing or mistyped `/politiviews/database-url` (step 1), or a paused Supabase project.
+
+### Preview locally
+
+```bash
+(cd pipeline && python -m politiviews.export_site)   # builds site/index.html from the database
+mkdir -p /tmp/site && (cd pipeline && python -m politiviews.api_page ../site/index.html /tmp/site/index.html)
+cp site/said-more.js site/stances-more.js site/capitol-aoc.jpg /tmp/site/
+DATABASE_URL=postgresql://... python3 infra/api/local_server.py 8000 /tmp/site   # then open http://127.0.0.1:8000
+```
+
 ## If a deploy says "Not authorized to perform sts:AssumeRoleWithWebIdentity"
 
 The deploy role only trusts the exact name in GitHub's sign-in token, compared letter for letter. GitHub names
@@ -189,6 +268,8 @@ npx aws-cdk@2 synth -c domain=politiviews.org -c hosted_zone_id=Z0000000000TEST 
 
 ## What's next
 
-- **Phase 2:** report-an-error flags and editor tools on the public site (Lambda function URLs with IAM sign-in
-  through Cognito: guest identities for public actions, signed-in editors for the rest).
+- **Phase 2:** "Report an error" flags and editor tools on the public site. Lambda function URLs signed with a Cognito
+  identity: guest identities for public actions, signed-in editors for the rest. Stored in DynamoDB.
 - **Phase 3:** the nightly and weekly jobs on ECS Fargate, with the database on Aurora Serverless v2 (scales to 0).
+  The read API moves to Aurora through the RDS Data API.
+- **Read API, next steps:** answers per topic, then search on the server, so the page loads only what's needed.
