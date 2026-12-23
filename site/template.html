@@ -598,6 +598,47 @@ body{font-size:15.5px;letter-spacing:.003em}
 .pgall{border:0;background:none;color:var(--ink);text-decoration:underline;font:500 13px var(--sans);cursor:pointer;padding:4px 0}
 .pgdet .pgm{border-top:1px dashed var(--line)}
 /* =========== REVAMP: public-record look =========== */
+/* ---------- step-by-step guide ---------- */
+.guide{max-width:880px;margin:8px 0 40px}
+.ghead{display:flex;gap:14px;align-items:center;margin:0 0 22px}
+.ghead .av{width:52px;height:52px;font-size:1.15rem;background:var(--c);color:var(--ct)}
+.ghead.topic .ti{width:40px;height:40px}
+.ghead b{display:block;font:700 1.35rem/1.2 var(--display,var(--serif))}
+.ghead em{display:block;font-style:normal;color:var(--muted);font-size:14.5px;margin-top:2px}
+.gstep{margin:0 0 6px;font:600 12px var(--mono,var(--sans));letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gq{margin:0 0 18px;font:700 clamp(1.5rem,3vw,2rem)/1.2 var(--display,var(--serif));letter-spacing:-.01em}
+.gopts{display:grid;gap:12px}
+.gopt{display:flex;align-items:center;gap:18px;width:100%;text-align:left;padding:20px 22px;background:var(--surface);border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit;min-height:44px}
+.gopt:hover,.gopt:focus-visible{border-color:var(--ink);box-shadow:4px 4px 0 var(--ink)}
+.gopt:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.gopt.rec{border-color:var(--ink);border-width:2px}
+.gico{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;background:var(--soft)}
+.gico svg{width:26px;height:26px}
+.gtx{flex:1;min-width:0}
+.gtx b{display:block;font:600 1.12rem/1.3 var(--sans)}
+.gtx span{display:block;margin-top:4px;color:var(--muted);font-size:15px;line-height:1.45}
+.grec{flex:none;font:600 11px var(--mono,var(--sans));letter-spacing:.08em;text-transform:uppercase;background:var(--hl,#FFE14A);padding:4px 8px}
+.garr{flex:none;font-size:22px}
+.gtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.gtile{display:flex;gap:12px;align-items:center;text-align:left;padding:14px 16px;background:var(--surface);border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit;min-height:64px}
+.gtile:hover,.gtile:focus-visible{border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.gtile .ti{flex:none;width:26px;height:26px}
+.gtile b{display:block;font-weight:600;font-size:15px;line-height:1.3}
+.gtile em{display:block;font-style:normal;font-size:12.5px;color:var(--muted);margin-top:2px}
+.gpeople{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.gperson{display:flex;gap:12px;align-items:center;text-align:left;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);cursor:pointer;font:inherit;color:inherit}
+.gperson:hover,.gperson:focus-visible{border-color:var(--ink);border-left-color:var(--c);box-shadow:3px 3px 0 var(--ink)}
+.gperson .av{width:40px;height:40px;background:var(--c);color:var(--ct)}
+.gperson b{display:block}.gperson em{display:block;font-style:normal;font-size:13px;color:var(--muted)}
+.gskip{margin-top:22px;border:0;background:none;padding:6px 0;color:var(--muted);text-decoration:underline;font:500 14px var(--sans);cursor:pointer}
+.gcrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 18px;padding:10px 14px;background:var(--surface);border:1px solid var(--line);font-size:14px}
+.gcrumbs .sublab{margin-right:4px}
+.gcrumbs button{border:0;background:none;padding:2px 0;color:var(--ink);text-decoration:underline;font:500 14px var(--sans);cursor:pointer}
+.gcrumbs [aria-current]{font-weight:700}
+.gcrumbs .gsep{color:var(--muted)}
+.gcrumbs .gchange{margin-left:auto;text-decoration:none;border:1px solid var(--ink);padding:4px 10px;font:600 12px var(--mono,var(--sans));letter-spacing:.06em;text-transform:uppercase}
+@media (max-width:640px){.gopt{padding:16px;gap:12px}.gico{width:40px;height:40px}.grec{display:none}.gcrumbs .gchange{margin-left:0}}
+
 /* ---------- one person at a time: each person shown as the top of their page ---------- */
 .covergrid.ptops{display:grid;grid-template-columns:1fr;gap:14px}
 .ptop{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--c);padding:22px 26px 18px;cursor:pointer;font:inherit;color:inherit}
@@ -626,7 +667,6 @@ body{font-size:15.5px;letter-spacing:.003em}
  --accent:#111111;--hl:#FFE14A;--tint:#FFF1A6;--tint2:#F4F4EF;
  --ca:#2447B3;--cb:#C22D25;--ver-ink:#1A6A39;--hum-ink:#2447B3;--warn:#A14700;
 }
-*{border-radius:0!important}
 .dot,.tline li:not(.ty)::before{border-radius:50%!important}
 body{background:var(--bg);font:400 16px/1.6 var(--sans);letter-spacing:0;color:var(--ink)}
 ::selection{background:var(--hl);color:var(--ink)}
@@ -835,6 +875,150 @@ body.home main{padding-top:0}
 .rhero .search button{border-radius:999px!important;padding:10px 20px;font:600 14px var(--sans);text-transform:none;letter-spacing:0}
 @media (max-width:640px){.rhero{padding:40px 16px 34px}}
 
+/* =========== COHESIVE PASS: minimal, rounded, glass =========== */
+:root{--mono:var(--sans);--bg:#F5F7F6;--soft:#EEF2F0;--line:#E1E6E3;--ink:#121417;--muted:#5C636B;
+ --glass:rgba(255,255,255,.72);--glass-b:rgba(18,20,23,.08);--r:18px;--shadow:0 1px 2px rgba(16,24,40,.04),0 8px 28px rgba(16,24,40,.06)}
+body{background:radial-gradient(1200px 600px at 85% -10%,#E3ECF3 0%,transparent 60%),radial-gradient(900px 500px at -10% 30%,#E6F0EA 0%,transparent 60%),var(--bg);background-attachment:fixed}
+.page{overflow-x:clip}
+/* header: floating glass pill on every page */
+body:not(.home) header{position:sticky!important;z-index:30;top:14px;margin:14px auto 0;width:max-content;max-width:calc(100% - 32px);
+ background:rgba(255,255,255,.82)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.6)!important;
+ border-radius:999px!important;padding:6px 6px 6px 18px!important;gap:18px;box-shadow:0 8px 30px rgba(0,0,0,.14)}
+header .brand{font-size:1.15rem}
+header .brand::before{width:10px;height:10px;border-radius:3px!important}
+nav button{font:500 13.5px var(--sans)!important;text-transform:none!important;letter-spacing:0!important;padding:7px 11px!important;border-radius:999px!important;color:#222}
+nav button:hover{background:#F0F2F1}
+nav button[aria-current="page"]{background:#111!important;color:#fff!important}
+nav .navcta{display:inline-block;background:#111;color:#fff;margin-left:6px;padding:8px 16px!important}
+nav .navcta:hover{background:var(--green)}
+body:not(.home) nav .navcta{display:none}
+/* photo bands under the floating header */
+.rhero{margin-top:-74px;padding-top:120px;border-radius:0 0 28px 28px!important}
+.info{padding-top:0}
+.info>h2:first-child{position:relative;left:50%;width:100vw;transform:translateX(-50%);margin:-74px 0 36px;padding:128px 20px 56px;text-align:center;color:#fff;
+ background:linear-gradient(180deg,rgba(6,14,28,.66),rgba(6,14,28,.58)),#14202e url("capitol-aoc.jpg") center 45%/cover no-repeat;border-radius:0 0 28px 28px!important;
+ font-family:var(--display);font-stretch:88%;font-weight:750;text-transform:none;font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.02;letter-spacing:-.02em;text-shadow:0 2px 20px rgba(0,0,0,.35)}
+/* type: no all-caps headlines, softer labels */
+.rhead,.dhead h3,.sh h4,.mtop b,.info h3,.preview h2,.glance h4,.wts{text-transform:none!important;font-stretch:88%;letter-spacing:-.015em}
+.info h3{border-top:0;padding-top:0;font-size:1.4rem}
+.preview h2{font-size:clamp(1.9rem,3.4vw,2.6rem)}
+.sublab,.kind,.ctx b,.explain b,.sbh,.eyebrow{font:600 11.5px var(--sans)!important;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cd,.src,.when,.rec .when,.sr-n,.pgn{font-family:var(--sans);letter-spacing:0}
+/* surfaces: rounded glass cards */
+.pick,.detail,.mini,.cwrap,.ccol,.rvrow,.tcard,.ctopic,.pg,.glance,.flagbox,.primer,.cmpbox,.start,.empty,.mcol{
+ background:var(--glass)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-b)!important;border-radius:var(--r)!important;box-shadow:var(--shadow)!important}
+.detail{border-top:1px solid var(--glass-b)!important;padding:34px 36px;position:relative;overflow:hidden}
+.detail::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--c)}
+.detail .sec{background:rgba(255,255,255,.7)!important;border:1px solid var(--glass-b)!important;border-radius:14px!important}
+.detail .sec.said,.detail .sec.did{border-top:1px solid var(--glass-b)!important}
+.sh{border-bottom:1px solid var(--line)!important}
+.pick{box-shadow:none!important}
+.pick:hover{background:rgba(255,255,255,.95)!important}
+.pick[aria-current="true"]{background:#fff!important;box-shadow:inset 4px 0 0 var(--c),var(--shadow)!important;border-color:transparent!important}
+.mini{padding:20px 22px 16px}
+.mcols{border-top:0;gap:10px}
+.mcol{border-top:4px solid var(--c)!important;padding:14px}
+.mcol+.mcol{border-left:1px solid var(--glass-b)}
+.mfoot{border-top:1px solid var(--line)}
+.ccol,.ctopic{border-top:4px solid var(--c)!important}
+.cwrap{overflow-x:auto}
+.cg>div{border-color:var(--line)!important}
+.summary,.key,.detail .key,.explain,.banner{border-radius:14px!important;border:0!important;background:rgba(255,255,255,.65)!important;box-shadow:inset 0 0 0 1px var(--glass-b)}
+.key,.detail .key{box-shadow:inset 4px 0 0 var(--c),inset 0 0 0 1px var(--glass-b)}
+.summary{box-shadow:inset 4px 0 0 var(--green),inset 0 0 0 1px var(--glass-b)}
+.banner{background:rgba(255,236,170,.45)!important;box-shadow:inset 0 0 0 1px rgba(161,71,0,.18);color:#5a3a00}
+.primer{border-left:1px solid var(--glass-b)!important}
+.flagbox{box-shadow:inset 4px 0 0 var(--warn),var(--shadow)!important}
+.seemore{border:0!important;background:rgba(255,255,255,.55);border-radius:999px!important;padding:10px 18px;box-shadow:inset 0 0 0 1px var(--glass-b)}
+.av{border-radius:12px!important}
+.pchip .av,.mh .av{border-radius:8px!important}
+/* bubbles: chips, filters, tabs, buttons */
+.chip,.sub,.tb,.vw,.pgbar button,.reasons span,.ord,.tchip{border-radius:999px!important;border:1px solid var(--glass-b)!important;background:rgba(255,255,255,.6)!important;
+ backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--ink)!important;font:500 14px var(--sans)!important;text-transform:none!important;letter-spacing:0!important;padding:7px 14px!important;text-decoration:none!important;box-shadow:none!important}
+.chip:hover,.sub:hover,.tb:hover,.vw:hover,.pgbar button:hover,.ord:hover,.tchip:hover{background:#fff!important}
+.chip[aria-pressed="true"],.sub[aria-pressed="true"],.tb[aria-pressed="true"],.vw[aria-pressed="true"],.pgbar button[aria-pressed="true"],.ord[aria-pressed="true"],.reasons input:checked+span{background:#111!important;color:#fff!important;border-color:#111!important}
+.sub[aria-pressed="true"] span,.tb[aria-pressed="true"] span{color:rgba(255,255,255,.75)!important}
+.tchip.more,.pgbar .pgx{background:none!important;border-color:transparent!important;color:var(--green)!important;text-decoration:underline!important;text-underline-offset:4px}
+.modebar,.mtabs{display:inline-flex;gap:4px!important;padding:4px!important;border:1px solid var(--glass-b)!important;border-radius:999px!important;background:rgba(255,255,255,.6)!important;backdrop-filter:blur(8px)}
+.modebar button,.mtabs button{font:600 13.5px var(--sans)!important;text-transform:none!important;letter-spacing:0!important;border:0!important;border-radius:999px!important;padding:8px 16px!important;margin:0!important;color:var(--muted)!important;background:none!important}
+.modebar button[aria-selected="true"],.mtabs button[aria-selected="true"]{background:#111!important;color:#fff!important}
+.mtabs button[aria-selected="true"] .ti,.modebar button[aria-selected="true"] .ti{color:#fff}
+.search button,.mgo,.fsend,.rvbtn,.more,.tocmp,.cmpadd button,.fcancel{border-radius:999px!important;font:600 14px var(--sans)!important;text-transform:none!important;letter-spacing:0!important;padding:10px 20px!important}
+.search button,.mgo,.fsend,.rvbtn{background:var(--green)!important;border:0!important;color:#fff!important}
+.search button:hover,.mgo:hover,.fsend:hover,.rvbtn:hover{background:#174f38!important}
+.more,.tocmp,.cmpadd button,.fcancel{background:rgba(255,255,255,.7)!important;border:1px solid var(--glass-b)!important;color:var(--ink)!important}
+.more:hover,.tocmp:hover,.cmpadd button:hover,.fcancel:hover{background:#111!important;color:#fff!important;border-color:#111!important}
+.search{border-radius:999px!important;border:1px solid var(--glass-b)!important;background:#fff;box-shadow:var(--shadow)!important;padding:5px 5px 5px 20px}
+.search:focus-within{box-shadow:0 0 0 3px rgba(31,107,76,.18),var(--shadow)!important}
+.cmpadd input,.rvtop input,.flagbox textarea{border-radius:999px!important;border:1px solid var(--glass-b)!important;background:rgba(255,255,255,.8)}
+.flagbox textarea{border-radius:14px!important}
+/* small labels as soft pills */
+.tag,.tstat,.cnt,.dkind,.pill{border-radius:999px!important;font:600 11.5px var(--sans)!important;letter-spacing:.02em!important;text-transform:none!important}
+.tag{background:rgba(31,107,76,.1)!important;color:var(--green)!important;padding:3px 10px}
+.tstat,.cnt{border:1px solid var(--glass-b)!important;background:rgba(255,255,255,.7);color:var(--muted)}
+.tstat.on{background:rgba(31,107,76,.1)!important;color:var(--green)!important;border-color:transparent!important}
+.dkind{background:rgba(18,20,23,.07)!important;color:var(--ink)!important;padding:4px 10px 3px}
+.pill{padding:4px 10px!important;background:rgba(18,20,23,.06);border:0!important}
+.pill.ai{background:rgba(18,20,23,.06)!important;color:var(--muted)!important}
+.pill.verified{background:rgba(31,107,76,.12)!important;color:var(--green)!important}
+.pill.human{background:rgba(36,71,179,.1)!important;color:#2447B3!important}
+.flag{border-radius:999px!important}
+.flag:hover,.flag[aria-expanded="true"]{background:#fff;border-color:var(--glass-b);color:var(--warn)}
+/* links */
+.src a,.lnk,.jump,.back,.rvlink,.cgo,.pgev .cd a,.ti-i a,.rvrow a,.opencand,.pgm .who button,.foot a{color:var(--green);text-decoration:underline;text-decoration-color:rgba(31,107,76,.3);text-decoration-thickness:1.5px;text-underline-offset:3px}
+.jump:hover,.back:hover,.src a:hover,.lnk:hover{background:none;text-decoration-color:var(--green)}
+/* home sections below the photo */
+.start{padding:26px 28px;margin:8px 0 32px}
+.start h2{font-family:var(--display)!important;font-stretch:88%;font-weight:750!important;font-size:1.6rem!important;letter-spacing:-.015em}
+.start .tchips{gap:8px}
+/* footer */
+/* newer components: person cards and position grid */
+.ptop{background:var(--glass)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-b)!important;border-top:4px solid var(--c)!important;border-radius:var(--r)!important;box-shadow:var(--shadow)}
+.ptop:hover{background:#fff!important}
+.ptgo{border:1px solid var(--glass-b)!important;border-radius:999px!important;font:600 13.5px var(--sans)!important;text-transform:none!important;letter-spacing:0!important;padding:9px 16px!important;background:rgba(255,255,255,.7)}
+.ptop:hover .ptgo{background:#111!important;color:#fff;border-color:#111!important}
+.pgwrap{border:1px solid var(--glass-b)!important;border-radius:var(--r)!important;background:var(--glass)!important;box-shadow:var(--shadow)}
+.pgh>*{background:rgba(255,255,255,.95)!important;border-bottom:1px solid var(--line)!important}
+.pgh .pgc0{font:600 11.5px var(--sans)!important}
+.pgp{background:transparent!important}
+.pgdet{border-bottom:1px solid var(--line)!important}
+.pgvt{border:1px solid var(--glass-b)!important;border-radius:999px!important;padding:3px;background:rgba(255,255,255,.6)}
+.pgvt button{border-radius:999px!important;font:600 13px var(--sans)!important;text-transform:none!important;letter-spacing:0!important;background:none!important;min-height:30px}
+.pgvt button[aria-pressed="true"]{background:#111!important;color:#fff!important}
+@media (max-width:760px){
+ body:not(.home) header{border-radius:22px!important;flex-wrap:wrap;justify-content:center;padding:8px 10px!important;gap:4px;top:10px}
+ body:not(.home) nav{justify-content:center;flex-wrap:wrap;overflow:visible}
+ nav button{padding:5px 8px!important;font-size:12.5px!important}
+ .rhero{margin-top:-110px;padding-top:150px}
+ .info>h2:first-child{margin-top:-110px;padding-top:160px}
+ .detail{padding:24px 18px}
+}
+/* cover: keep the hero bubbles clear (not frosted white) */
+.phero .tchip{background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.35)!important;color:#fff!important}
+.phero .tchip:hover,.phero .tchip.on:hover{background:#fff!important;color:#111!important}
+.phero .tchip.more{background:none!important;border-color:transparent!important;color:#fff!important}
+.phero .tchip.more:hover{background:none!important;color:#fff!important;opacity:.85}
+.phero .tchip:hover .ti{color:#111}
+
+/* second screen of the cover: fits one screen with the footer */
+body.home footer{margin-top:0}
+.home2{min-height:calc(100svh - var(--fh,110px));display:flex;flex-direction:column;justify-content:center;gap:clamp(18px,3.5vh,40px);padding:clamp(20px,4vh,48px) 0 clamp(16px,3vh,32px)}
+.home2 .preview{padding:0;grid-template-columns:minmax(0,1fr);width:100%;gap:clamp(24px,4vw,56px);align-items:center}
+.pleft h2{font-family:var(--display);font-stretch:88%;font-weight:750;font-size:clamp(1.8rem,3.2vw,2.5rem);line-height:1.05;letter-spacing:-.015em;margin:6px 0 10px;text-transform:none}
+.pleft p{color:var(--muted);max-width:44ch;margin:0 0 16px}
+.pleft .tchips{margin:0;gap:8px}
+.home2 .mini{padding:16px 18px 12px}
+.home2 .mtop{margin-bottom:10px}
+.home2 .mfoot{margin-top:10px;padding-top:10px}
+.home2 .trust{padding-top:clamp(16px,2.5vh,26px)}
+.home2 .tr p{margin-top:6px}
+body.home main{padding-bottom:0!important}
+.home2 .mtabs button{padding:6px 12px!important;font-size:12.5px!important;white-space:nowrap}
+.home2 .mtabs{flex-wrap:wrap}
+.tr .pill,.tr .ok{display:block!important;background:none!important;border:0!important;border-radius:0!important;font:750 1.05rem/1.15 var(--display)!important;font-stretch:80%!important;text-transform:uppercase!important;letter-spacing:0!important;color:var(--ink)!important;padding:0 0 0 20px!important;position:relative}
+.tr .pill::before,.tr .ok::before{content:"";position:absolute;left:0;top:.15em;width:12px;height:12px;background:var(--green);outline:1.5px solid var(--green);border-radius:0!important}
+@media (max-width:960px){.home2{min-height:0}.home2 .preview{grid-template-columns:minmax(0,1fr)}}
+
 .phero .ti{color:#fff}
 @media (max-width:760px){.phero .badge{font-size:12px;padding:5px 12px}.phero .badge .long{display:none}}
 </style>
@@ -878,35 +1062,16 @@ body.home main{padding-top:0}
       <button class="scrollcue" type="button" onclick="document.getElementById('preview').scrollIntoView()">Scroll &darr;</button>
       <span class="credit">Photo: Architect of the Capitol (public domain)</span>
     </div>
-    <div class="preview" id="preview">
-      <div><span class="sublab">Quick look</span><h2>Compare leaders on one issue</h2><p>A quick look at how leaders compare on one issue. Open it to see every quote and action with its source.</p></div>
+    <div class="home2" id="preview">
+    <div class="preview">
       <div class="mini" id="mini" aria-live="polite"></div>
     </div>
-    <style>
-    .start{margin:8px 0 28px;padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
-    .start h2{margin:4px 0 6px;font:600 1.45rem/1.25 var(--serif)}
-    .start p{margin:0 0 14px;color:var(--muted);max-width:62ch;line-height:1.55}
-    .start .tchips{margin:0}
-    @media (max-width:640px){.start{padding:18px 16px}}
-    </style>
-    <div class="start" aria-labelledby="start-h">
-      <span class="sublab">Start here</span>
-      <h2 id="start-h">Where do leaders line up?</h2>
-      <p>Pick an issue to see leaders from both parties grouped by the positions they have taken. Each person is placed in a group only by their own quotes, and every quote links to its source.</p>
-      <div class="tchips" aria-label="Issues with position groups">
-        <button class="tchip on" data-q="Abortion">Abortion</button>
-        <button class="tchip on" data-q="Immigration">Immigration</button>
-        <button class="tchip on" data-q="Health care">Health care</button>
-        <button class="tchip on" data-q="Economy">Economy</button>
-        <button class="tchip on" data-q="Trade and tariffs">Trade and tariffs</button>
-        <button class="tchip on" data-q="Energy and climate">Energy and climate</button>
-      </div>
-    </div>
     <div class="trust">
-      <div class="tr"><span class="ok">&#10003; Quote matches source word for word</span><p>Software checks every quote against the saved transcript. If the words don&rsquo;t match exactly, it&rsquo;s thrown out.</p></div>
+      <div class="tr"><span class="ok">Quote matches source word for word</span><p>Software checks every quote against the saved transcript. If the words don&rsquo;t match exactly, it&rsquo;s thrown out.</p></div>
       <div class="tr"><span class="pill ai">AI-generated, not yet human-reviewed</span><p>Every entry says who wrote it and whether a named person has checked it against the source.</p></div>
       <div class="tr"><span class="pill human">Flags and corrections</span><p>Anyone can flag a claim. Every fix is recorded publicly and never removed.</p></div>
       <div class="tr"><span class="pill verified">No scores, no ratings</span><p>We don&rsquo;t grade politicians or rank honesty. We show the record and let you decide.</p></div>
+    </div>
     </div>
   </section>
 
@@ -994,7 +1159,30 @@ body.home main{padding-top:0}
   <section class="view info" id="v-glossary"><h2>Glossary</h2>
     <p class="lead">Plain-English meanings of terms you&rsquo;ll see on PolitiViews. Words with a dotted underline on the site show these definitions when you tap or hover over them.</p>
     <div class="gsearch"><input id="gsearch" type="search" placeholder="Search the glossary, like “cloture” or “ICE”" aria-label="Search the glossary" autocomplete="off"><p class="cd" id="gcount" role="status"></p></div>
-    <style>.gsearch{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 6px;margin:0 0 6px}.gsearch input{width:100%;max-width:520px;border:1px solid var(--accent);border-radius:4px;padding:11px 14px;font:inherit;font-size:1rem;background:var(--surface);color:var(--ink)}.gsearch input:focus{outline:2px solid var(--accent);outline-offset:2px}.gsearch .cd{margin:6px 0 0}.glist{display:block;max-width:820px}.gterm{display:grid;grid-template-columns:minmax(150px,210px) 1fr;gap:4px 22px;padding:12px 0;border-bottom:1px solid var(--line)}.gterm dt{font-weight:600}.gterm dd{margin:0;line-height:1.55}.gmeta{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}@media (max-width:640px){.gterm{grid-template-columns:1fr}}</style>
+    <style>.gsearch{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 6px;margin:0 0 6px}.gsearch input{width:100%;max-width:520px;border:1px solid var(--accent);border-radius:4px;padding:11px 14px;font:inherit;font-size:1rem;background:var(--surface);color:var(--ink)}.gsearch input:focus{outline:2px solid var(--accent);outline-offset:2px}.gsearch .cd{margin:6px 0 0}.glist{display:block;max-width:820px}.gterm{display:grid;grid-template-columns:minmax(150px,210px) 1fr;gap:4px 22px;padding:12px 0;border-bottom:1px solid var(--line)}.gterm dt{font-weight:600}.gterm dd{margin:0;line-height:1.55}.gmeta{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}@media (max-width:640px){.gterm{grid-template-columns:1fr}}/* guide: match rounded glass look */
+.gopt,.gtile,.gperson{border-radius:var(--r,18px);background:var(--glass,#fff);box-shadow:var(--shadow,none)}
+.gopt.rec{border-width:1.5px}.gopt .gico,.gtile .ti{border-radius:12px}
+.gcrumbs{border-radius:999px;background:var(--glass,#fff);padding:8px 14px}.gcrumbs button{border-radius:999px}
+.grec{border-radius:999px}
+/* topic path: person or specific search */
+.gor{display:flex;align-items:center;gap:12px;margin:26px 0 18px;color:var(--muted);font-size:14px}.gor::before,.gor::after{content:"";flex:1;height:1px;background:var(--line)}
+.gfind{background:var(--glass,#fff);border:1px solid var(--line);border-radius:var(--r,18px);padding:18px 20px;box-shadow:var(--shadow,none);margin:0 0 18px}
+.gfind label{display:block;font-weight:700;font-size:1.05rem;margin:0 0 10px}
+.gfrow{display:flex;gap:8px}.gfrow input{flex:1;min-width:0;font:inherit;font-size:16px;padding:12px 16px;border:1px solid var(--line);border-radius:999px;background:#fff}
+.gfrow button{font:600 15px var(--sans);padding:0 20px;border:0;border-radius:999px;background:#111;color:#fff;cursor:pointer}
+.gfchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+.gfh{margin-top:6px}.gfnote{margin:-6px 0 18px}
+.gfp{background:var(--glass,#fff);border:1px solid var(--line);border-radius:var(--r,18px);padding:16px 20px;margin:0 0 14px;box-shadow:var(--shadow,none)}
+.gfph{display:flex;align-items:center;gap:12px;margin:0 0 6px;flex-wrap:wrap}.gfph .av{flex:0 0 40px;width:40px!important;height:40px!important;background:var(--c);color:var(--ct);border-radius:12px}
+.gfph b{display:block}.gfph em{display:block;font-style:normal;color:var(--muted);font-size:13.5px}.gfph>span:not(.av){flex:1;min-width:160px}.gfph .av{min-width:40px}
+.gfall{font:600 14px var(--sans);background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.gfi{border-top:1px solid var(--line);padding:12px 0 4px}.gfk{margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.gfi blockquote{margin:0 0 6px;padding:0 0 0 14px;border-left:3px solid var(--c);font-size:15.5px;line-height:1.55}.gfd{margin:0 0 6px;line-height:1.55}
+.gfi mark{background:#FFE9A8;color:inherit;border-radius:3px;padding:0 2px}.gfw{margin:0 0 6px;font-size:14px;color:var(--muted);line-height:1.5}.gfw b{color:var(--ink);font-weight:600;margin-right:4px}
+.gfs{font-size:13.5px;color:var(--muted)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;font-weight:600}
+@media(max-width:560px){.gfrow{flex-direction:column}.gfrow button{padding:12px}}
+</style>
     <dl class="glist" id="glist"></dl>
     <p class="note" style="margin-top:18px">Definitions are written by PolitiViews with AI assistance and have not yet been reviewed by a person. Terms marked “Added from our summaries” are added automatically when they appear in summaries on the site.</p>
   </section>
@@ -1055,7 +1243,16 @@ var AIP='<span class="pill ai">AI-generated, not yet human-reviewed</span>';
 var CHK='<span class="pill verified">&#10003; Quote matches source word for word</span>';
 var cur='',topic=null,sel='all',active=null,sub='all',cands=C,general=false,cmp=null,recent=[],custom=[];
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function findName(q){var s=q.toLowerCase();return C.filter(function(c){return c.name.toLowerCase().indexOf(s)>-1||s.indexOf(c.name.split(' ').pop().toLowerCase())>-1||(c.al||[]).some(function(a){return s.indexOf(a)>-1})})[0]}
+function findPeople(q){var s=' '+q.toLowerCase().replace(/[’']s\b/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ')+' ',out=[];
+ var firsts={};C.forEach(function(c){var f=c.name.toLowerCase().split(' ')[0].replace(/[^a-z]/g,'');firsts[f]=(firsts[f]||0)+1});
+ C.forEach(function(c){var n=c.name.toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim(),parts=n.split(' '),keys=[n,parts[parts.length-1]];
+  if(firsts[parts[0]]===1&&parts[0].length>2)keys.push(parts[0]);
+  (c.al||[]).forEach(function(a){keys.push(String(a).toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim())});
+  var at=-1;keys.forEach(function(k){if(!k)return;var i=s.indexOf(' '+k+' ');if(i>-1&&(at<0||i<at))at=i});
+  if(at<0){var whole=q.toLowerCase().trim();if(whole.length>2&&n.indexOf(whole)>-1)at=0}
+  if(at>-1)out.push({c:c,at:at})});
+ out.sort(function(a,b){return a.at-b.at});return out.map(function(o){return o.c})}
+function findName(q){return findPeople(q)[0]}
 function findTopic(q){var s=' '+q.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ')+' ',best=null,score=0;for(var t in TOPICS){var n=0;TOPICS[t].forEach(function(w){if(s.indexOf(' '+w+' ')>-1||s.indexOf(' '+w+'s ')>-1)n+=w.split(' ').length});if(n>score){best=t;score=n}}return best}
 function entryFor(c){var t=topic;return t?(DATA[c.id].topics[t]||null):null}
 function avatar(c){var ini=c.name.split(' ').map(function(w){return w[0]}).join('');var ph=(typeof PHOTOS!=='undefined'&&PHOTOS[c.id])?'/_blob/'+PHOTOS[c.id].asset:c.photo;
@@ -1171,6 +1368,10 @@ var TICON={
  civil:'<path d="M12 3v18M7 21h10M5 7h14"/><path d="M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
  lgbtq:'<path d="M3 18a9 9 0 0 1 18 0M6 18a6 6 0 0 1 12 0M9 18a3 3 0 0 1 6 0"/>'
 };
+
+/* Said / Done icons, same line style as the topic icons */
+var SDI={s:'<path d="M4 5h16v11H10l-4 3.5V16H4z"/><path d="M8 9.5h8M8 12.5h5"/>',d:'<path d="M5 4h14v16H5z"/><path d="M8.5 12.2l2.4 2.4 4.8-5"/>'};
+function sdi(t){return '<svg class="sdi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="10">'+SDI[t]+'</svg>'}
 function ticon(k,cls){var p=TICON[k];if(!p)return '';
  return '<svg class="ti'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="10" shape-rendering="geometricPrecision">'+p+'</svg>'}
 
@@ -1204,7 +1405,7 @@ var PRIMER={
 };
 var PRIMER_NOTE='Background written by PolitiViews with AI assistance. It explains the topic, not anyone&rsquo;s position. Not yet reviewed by a person.';
 function primer(k,open){var p=PRIMER[k];if(!p)return '';
- return '<details class="primer"'+(open?' open':'')+'><summary>'+ticon(k)+'What is '+esc(topicLabel(k).toLowerCase())+'?</summary><p>'+p+'</p><p class="by">'+PRIMER_NOTE+'</p></details>'}
+ return '<details class="primer"'+(open?' open':'')+'><summary>'+ticon(k)+'About '+esc(topicLabel(k).toLowerCase())+'</summary><p>'+p+'</p><p class="by">'+PRIMER_NOTE+'</p></details>'}
 
 /* ---------- glossary: plain definitions on tap ---------- */
 var GLOSS=[
@@ -1303,15 +1504,42 @@ function typeBar(DO){var n={};DO.forEach(function(x){var g=dgroup(x);n[g]=(n[g]|
 
 /* ---------- views ---------- */
 var VIEW='key';
-function viewBar(n){if(n<2)return '';var o=function(v,l){return '<button class="vw" data-view="'+v+'" aria-pressed="'+(VIEW===v)+'">'+l+'</button>'};
- return '<div class="viewbar" role="group" aria-label="View">'+o('key','Key items')+o('side','Said and done, side by side')+o('time','Timeline')+'</div>'}
+function viewBar(n){if(n<2||guided())return '';var o=function(v,l){return '<button class="vw" data-view="'+v+'" aria-pressed="'+(VIEW===v)+'">'+l+'</button>'};
+ return '<div class="viewbar" role="group" aria-label="View">'+o('key','Key items')+o('vs','Said vs. done')+o('side','By year')+o('time','Timeline')+'</div>'}
+
+/* ---------- said vs. done: one person, one topic, lined up by subject ---------- */
+var SUBJ={"economy":[["Taxes",["tax","irs","income","credit","deduction"]],["Tariffs and trade",["tariff","trade","import","export","duty","duties"]],["Prices and inflation",["inflation","price","cost of living","costs","grocer","gas"]],["Jobs and workers",["worker","labor","job","wage","union","employ","overtime"]],["Small business",["small business","businesses","entrepreneur","sba"]],["COVID relief and recovery",["covid","relief","recovery","stimulus","pandemic","paycheck"]],["Banks and finance",["bank","financ","treasury","debt","consumer protection","crypto","credit card"]]],"health":[["Medicare and Medicaid",["medicare","medicaid"]],["Drug prices",["drug","prescription","insulin","pharma"]],["Insurance and the ACA",["insurance","affordable care","obamacare","aca","coverage","premium","preexisting","pre-existing"]],["COVID and public health",["covid","vaccine","pandemic","emergency","disease","public health"]],["Opioids and mental health",["opioid","mental","addiction","substance","suicide"]],["Medical research",["research","cancer","nih","data"]]],"foreign":[["Ukraine and Russia",["ukrain","russia","putin"]],["China",["china","chinese","beijing","taiwan"]],["Iran and the Middle East",["iran","middle east","syria","iraq","yemen","houthi"]],["Military and defense",["military","defense","armed","force","troop","pentagon","nato","weapon"]],["Sanctions",["sanction"]],["Foreign aid",["aid","assistance","usaid"]]],"immigration":[["Tariffs and drugs at the border",["tariff","duties","illicit drug","fentanyl","drug"]],["Border security and the wall",["border","wall","barrier","patrol","cbp","southern"]],["ICE and detention",["ICE","immigration and customs","detention","detain"]],["Deportation",["deport","removal","removed"]],["DACA and Dreamers",["daca","dreamer","childhood arrival"]],["Asylum and refugees",["asylum","refugee","parole"]],["Legal immigration and citizenship",["visa","citizenship","green card","legal immigration","naturaliz","temporary protected","tps","nonimmigrant","work permit"]],["Travel and entry limits",["entry","travel","proclamation","suspen","nationals"]]],"democracy":[["Voting rights and access",["voting right","voter","vote by mail","ballot","polling","access to the ballot"]],["Election security and integrity",["integrity","security","fraud","noncitizen","citizenship","voter id","proof of"]],["Courts and nominations",["judge","court","nomination","nominee","confirm","justice"]],["January 6 and the 2020 election",["january 6","jan. 6","capitol","2020 election","insurrection","certif"]],["Tie-breaking votes",["tie-breaking"]],["Oversight and ethics",["oversight","ethic","inspector general","corruption","transparen"]]],"crime":[["Police",["police","officer","law enforcement","cop"]],["National Guard and federal deployments",["guard","deploy","troops","governor"]],["Prisons and sentencing",["prison","sentenc","incarcerat","parole","clemency","pardon","bail"]],["Victims and violent crime",["victim","violent","violence","murder","assault"]],["Justice Department",["justice department","attorney general","doj","fbi"]]],"infrastructure":[["Roads, bridges and transit",["road","bridge","highway","transit","transportation","rail","airport","aviation"]],["Water",["water","pipe","lead","dam"]],["Broadband",["broadband","internet"]],["Infrastructure law and funding",["infrastructure","project","funding","jobs act"]]],"energy":[["Climate change",["climate","emission","carbon","greenhouse","warming","paris"]],["Oil, gas and drilling",["oil","gas","drill","pipeline","fossil","lng","fracking","coal"]],["Clean energy",["clean energy","solar","wind","renewable","electric vehicle","ev","battery","nuclear"]],["Environmental rules and the EPA",["environmental protection","epa","regulat","rule","standard","disapproval"]],["Public lands and conservation",["land","conservation","interior","park","forest","wildlife"]]],"tech":[["Artificial intelligence",["artificial intelligence","ai","algorithm"]],["Broadband and wireless",["broadband","wireless","spectrum","mobile","5g"]],["Cybersecurity and data",["cyber","data","privacy","hack"]],["Science and space",["science","research","nasa","space","nist","foundation"]],["Social media and online platforms",["social media","platform","tiktok","online","big tech"]]],"veterans":[["Veterans' health care",["health","medical","care","toxic","burn pit","pact"]],["Benefits and compensation",["benefit","compensation","disability","cost-of-living","pension"]],["Mental health and suicide",["mental","suicide"]],["Housing and jobs",["housing","homeless","job","employ","education","gi bill"]]],"education":[["Student loans",["loan","borrower","debt","forgive","pell"]],["K-12 schools",["school","teacher","k-12","classroom","district"]],["Colleges and universities",["college","universit","campus","hbcu","historically black"]],["Department of Education",["department of education","education department"]]],"abortion":[["Abortion access and bans",["abortion","ban","roe","dobbs","right to choose","reproductive"]],["Born-alive and late-term",["born alive","born-alive","late-term","after birth"]],["Contraception and IVF",["contracept","ivf","birth control","fertility"]],["Funding and providers",["planned parenthood","provider","funding","hyde","coverage"]]],"trade":[["Tariffs",["tariff","duty","duties","reciprocal"]],["Steel, aluminum and autos",["steel","aluminum","automobile","vehicle","auto"]],["China trade",["china","chinese"]],["Trade deals and partners",["agreement","usmca","nafta","partner","canada","mexico","european"]]],"spending":[["Shutdowns and stopgap funding",["shutdown","continuing","stopgap","temporary","expiring"]],["Budgets and appropriations",["appropriation","budget","consolidated","omnibus","reconciliation"]],["Debt and deficits",["debt","deficit","debt ceiling","debt limit"]],["Disaster and emergency aid",["disaster","emergency","supplemental"]]],"israel":[["Hamas and October 7",["hamas","october 7","hostage","terror"]],["Gaza and civilians",["gaza","civilian","humanitarian","palestin","ceasefire","cease-fire"]],["Military aid to Israel",["aid","weapon","defense","security assistance","iron dome","arms"]],["Peace and a two-state solution",["peace","two-state","solution","abraham","negotiat"]],["Antisemitism and discrimination",["antisemit","discrimination","campus","hate"]]],"agriculture":[["Farm aid and payments",["assistance","payment","disaster","aid","insurance","relief"]],["Conservation and land",["conservation","land","forest","grazing","reserve"]],["Food and food safety",["food","inspection","meat","beef","processing","nutrition","snap"]],["Farm trade",["trade","export","tariff"]]],"civil":[["Discrimination and civil rights law",["discrimination","civil rights","equal","origin","race","racial"]],["Diversity programs (DEI)",["diversity","dei","equity","inclusion","affirmative"]],["Religious freedom",["religio","faith"]],["Hate crimes",["hate"]]],"housing":[["Rent and renters",["rent","renter","evict","tenant"]],["Homeownership and mortgages",["mortgage","homeowner","down payment","home buyer","homebuyer"]],["Building more homes",["construction","build","supply","units","zoning"]],["Federal housing aid",["assist","public housing","section 8","hud","voucher"]]],"drugs":[["Fentanyl and opioids",["fentanyl","opioid","synthetic"]],["Marijuana",["marijuana","cannabis"]],["Treatment and addiction",["treatment","addiction","recovery","abuse"]],["Drug trafficking and penalties",["traffick","cartel","penalt","supply","china","mexico"]]],"asylum":[["Asylum claims and rules",["asylum","claim","credible fear","fear"]],["Refugees",["refugee"]],["Parole programs",["parole"]],["Atrocity prevention",["genocide","atrocit","wiesel"]]],"social":[["Social Security benefits",["social security","benefit","retire","payable"]],["Pensions",["pension"]],["Medicare for seniors",["medicare","senior"]]],"family":[["Maternal health",["maternal","pregnan","obstetric","perinatal","momnibus","birth"]],["Child care and paid leave",["child care","childcare","paid leave","family leave","parent"]],["Child tax credit",["child tax credit","tax credit"]]],"guns":[["Background checks",["background","check","dealer","transfer"]],["Assault weapons and magazines",["assault","magazine","semiautomatic","rifle"]],["Second Amendment",["second amendment","2nd amendment","right to bear"]],["Gun violence",["violence","shooting","safer communities"]]],"speech":[["Censorship and online platforms",["censor","platform","online","moderat","social media","content"]],["Free speech",["free speech","freedom of speech","first amendment"]]],"lgbtq":[["Transgender policy",["transgender","gender","sex-reassignment"]],["Same-sex marriage",["marriage","same-sex"]],["Data and equality",["data","equality","census","orientation"]]]};
+function vsRx(k){if(/^[A-Z]{2,5}$/.test(k))return new RegExp('\\b'+k+'s?\\b');return new RegExp('\\b'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'[\\s-]+'),'i')}
+var VSR={};function vsRules(t){if(!VSR[t])VSR[t]=(SUBJ[t]||[]).map(function(s){return {label:s[0],rx:s[1].map(vsRx)}});return VSR[t]}
+function vsSubject(x,t){var txt=[x.text,x.ai_explain,x.ctx,(x.tags||[]).join(' ')].filter(Boolean).join(' \n '),best=null,n=0;
+ vsRules(t).forEach(function(r){var k=0;r.rx.forEach(function(re){if(re.test(txt))k++});if(k>n){n=k;best=r.label}});return best}
+function vsYears(a){var ys=a.map(function(x){return +yearOf(x.date)}).filter(function(y){return y>1900});if(!ys.length)return '';var lo=Math.min.apply(null,ys),hi=Math.max.apply(null,ys);return lo===hi?String(lo):lo+'–'+hi}
+function vsKinds(a){var k={};a.forEach(function(x){var n=kindOf(x);k[n]=(k[n]||0)+1});return Object.keys(k).sort(function(p,q){return k[q]-k[p]}).map(function(n){return n+' ('+k[n]+')'}).join(' · ')}
+function vsList(a,type,none){if(!a.length)return '<p class="vsnone">'+none+'</p>';var first=a.slice(0,3).map(function(x){return tiny(x,type)}).join(''),rest=a.slice(3);
+ return first+(rest.length?'<details class="vsmore"><summary>Show '+rest.length+' more</summary>'+rest.map(function(x){return tiny(x,type)}).join('')+'</details>':'')}
+function saidVsDone(SA,DO,c){var t=topic,tl=topicLabel(t).toLowerCase(),last=c.name.split(' ').pop(),G={},order=[];
+ vsRules(t).forEach(function(r){G[r.label]={s:[],d:[]};order.push(r.label)});G['Other on this topic']={s:[],d:[]};order.push('Other on this topic');
+ var byNew=function(a,b){return (Date.parse(b.date)||0)-(Date.parse(a.date)||0)};
+ SA.slice().sort(byNew).forEach(function(x){G[vsSubject(x,t)||'Other on this topic'].s.push(x)});
+ DO.slice().sort(byNew).forEach(function(x){G[vsSubject(x,t)||'Other on this topic'].d.push(x)});
+ var rows=order.filter(function(k){return G[k].s.length||G[k].d.length});
+ var both=rows.filter(function(k){return k!=='Other on this topic'&&G[k].s.length&&G[k].d.length}),one=rows.filter(function(k){return k!=='Other on this topic'&&!(G[k].s.length&&G[k].d.length)});
+ rows=both.concat(one).concat(G['Other on this topic'].s.length||G['Other on this topic'].d.length?['Other on this topic']:[]);
+ var h='<section class="vs" style="--c:'+c.c+';--ct:'+c.ct+'"><div class="vstop"><div class="vst s"><span class="vsk">'+sdi('s')+'Said</span><b>'+SA.length+'</b><em>'+(SA.length===1?'statement':'statements')+(vsYears(SA)?' · '+vsYears(SA):'')+'</em><span class="vsd">Their own words, from transcripts</span></div>'+
+  '<div class="vst d"><span class="vsk">'+sdi('d')+'Done</span><b>'+DO.length+'</b><em>'+(DO.length===1?'action':'actions')+(vsYears(DO)?' · '+vsYears(DO):'')+'</em><span class="vsd">'+esc(vsKinds(DO)||'Official records')+'</span></div></div>'+
+  '<p class="vnote">'+esc(last)+'’s statements and actions on '+esc(tl)+', lined up by subject. Entries are sorted by the words they use, so a few may land in the wrong place. PolitiViews doesn’t judge whether words and actions match. You decide.</p>';
+ if(rows.length>2)h+='<nav class="vsjump" aria-label="Jump to a subject"><span class="sublab">Jump to</span>'+rows.map(function(k,i){return '<a href="#vs'+i+'">'+esc(k)+'</a>'}).join('')+'</nav>';
+ h+='<div class="vshead" aria-hidden="true"><span>'+sdi('s')+'Said</span><span>'+sdi('d')+'Done</span></div>';
+ rows.forEach(function(k,i){var g=G[k];
+  h+='<div class="vsrow" id="vs'+i+'"><h4>'+esc(k)+'<em>'+g.s.length+' said · '+g.d.length+' done</em></h4><div class="vscols"><div class="vsc s"><span class="vsk m">'+sdi('s')+'Said</span>'+vsList(g.s,'s','No statement on this was collected.')+'</div><div class="vsc d"><span class="vsk m">'+sdi('d')+'Done</span>'+vsList(g.d,'d','No action on this was collected.')+'</div></div></div>'});
+ return h+'</section>'}
 function yearOf(d){var m=/(\d{4})/.exec(d||'');return m?m[1]:'Undated'}
 function tiny(x,type){
- if(type==='s')return '<div class="ti-i s"><span class="tk">Said</span><q>'+esc(x.text.length>220?x.text.slice(0,217).replace(/\s+\S*$/,'')+'…':x.text)+'</q><span class="cd">'+esc(x.date)+' · <a target="_blank" rel="noopener" href="'+x.url+'">Source</a></span></div>';
- return '<div class="ti-i d"><span class="tk">'+esc(kindOf(x))+'</span><span class="tt">'+gl(x.text)+'</span>'+(x.ai_explain?'<span class="tx">'+esc(x.ai_explain)+'</span>':'')+'<span class="cd">'+esc(x.date)+' · <a target="_blank" rel="noopener" href="'+x.url+'">Official record</a></span></div>'}
+ if(type==='s')return '<div class="ti-i s"><span class="tk">'+sdi('s')+'Said</span><q>'+esc(x.text.length>220?x.text.slice(0,217).replace(/\s+\S*$/,'')+'…':x.text)+'</q><span class="cd">'+esc(x.date)+' · <a target="_blank" rel="noopener" href="'+x.url+'">Source</a></span></div>';
+ return '<div class="ti-i d"><span class="tk">'+sdi('d')+esc(kindOf(x))+'</span><span class="tt">'+gl(x.text)+'</span>'+(x.ai_explain?'<span class="tx">'+esc(x.ai_explain)+'</span>':'')+'<span class="cd">'+esc(x.date)+' · <a target="_blank" rel="noopener" href="'+x.url+'">Official record</a></span></div>'}
 function byYear(arr){var g={};arr.forEach(function(x){var y=yearOf(x.date);(g[y]=g[y]||[]).push(x)});return g}
 function sideBySide(SA,DO){var gs=byYear(SA),gd=byYear(DO),ys=Object.keys(gs).concat(Object.keys(gd)).filter(function(y,i,a){return a.indexOf(y)===i}).sort().reverse();
- var h='<p class="vnote">Statements and actions grouped by year, so you can see what was said and done around the same time. PolitiViews doesn’t judge whether they match.</p><div class="sbs"><div class="sbh"></div><div class="sbh">Said</div><div class="sbh">Done</div>';
+ var h='<p class="vnote">Statements and actions grouped by year, so you can see what was said and done around the same time. PolitiViews doesn’t judge whether they match.</p><div class="sbs"><div class="sbh"></div><div class="sbh">'+sdi('s')+'Said</div><div class="sbh">'+sdi('d')+'Done</div>';
  ys.forEach(function(y){var s=(gs[y]||[]),d=(gd[y]||[]);
   h+='<div class="sby">'+y+'</div><div class="sbc">'+(s.length?s.map(function(x){return tiny(x,'s')}).join(''):'<span class="cd">Nothing collected</span>')+'</div><div class="sbc">'+(d.length?d.map(function(x){return tiny(x,'d')}).join(''):'<span class="cd">Nothing collected</span>')+'</div>'});
  return h+'</div>'}
@@ -1355,6 +1583,7 @@ function detail(c){var e=entryFor(c),lab=general?'On '+topicLabel(topic).toLower
  if(!e)return h+'<div class="empty">Entries for '+c.name+' on this topic haven’t been researched yet. Nothing is shown until it has a primary source.</div></article>';
  h+='<div class="thd">'+ticon(topic)+'<span>'+esc(topicLabel(topic))+'</span></div>'+primer(topic,false);
  h+='<div class="summary">'+AIP+'<p>'+esc(e.summary||e.key)+'</p></div>';
+ if(VIEW==='key'&&e.said.length&&e.did.length)h+='<button class="vsgo" data-vsgo="1">Compare '+esc(c.name.split(' ').pop())+'’s words with '+esc(c.name.split(' ').pop())+'’s actions →</button>';
  var subs={};e.said.concat(e.did).forEach(function(x){(x.tags||[]).forEach(function(t){subs[t]=subs[t]||{s:0,d:0}})});e.said.forEach(function(x){(x.tags||[]).forEach(function(t){subs[t].s++})});e.did.forEach(function(x){(x.tags||[]).forEach(function(t){subs[t].d++})});
  if(sub!=='all'&&!subs[sub])sub='all';
  var inSub=function(x){return sub==='all'||(x.tags||[]).indexOf(sub)>-1};
@@ -1368,6 +1597,7 @@ function detail(c){var e=entryFor(c),lab=general?'On '+topicLabel(topic).toLower
   if(others.length)h+='<nav class="seemore" aria-label="See more on"><span class="sublab">Also on '+esc(topicLabel(topic).toLowerCase())+'</span>'+others.map(function(t){return '<button class="jump" data-sub="'+esc(t)+'">'+esc(t)+'</button>'}).join('')+'</nav>'}
  h+=viewBar(SA.length+DO.length);
  var FOOT='<p class="note" style="margin:0">Every item above is AI-generated and has not yet been reviewed by a person. Spot a problem? Press the flag above any claim.</p></article>';
+ if(VIEW==='vs')return h+saidVsDone(SA,DO,c)+FOOT;
  if(VIEW==='side')return h+sideBySide(SA,DO)+FOOT;
  if(VIEW==='time')return h+timeline(SA,DO)+FOOT;
  h+=orderBar(SA.length+DO.length);
@@ -1383,10 +1613,10 @@ function detail(c){var e=entryFor(c),lab=general?'On '+topicLabel(topic).toLower
   return '<div class="item rec"><div class="when">'+esc(x.date)+'</div><div class="what">'+itop(x,fid)+'<span class="dkind">'+esc(kindOf(x))+'</span>'+(x.status&&x.status!=='Signed'&&kindOf(x).toLowerCase().indexOf(x.status.toLowerCase())<0&&!/^Voted|Did not vote|Tie-breaking/.test(x.status)?'<span class="stt" style="color:'+tone+'"><span class="dot" style="background:currentColor"></span>'+esc(x.status)+'</span>':'')+'<p class="act">'+gl(x.text)+'</p>'+ex+
    '<details class="srcd"><summary>Source</summary>'+(x.sub?'<p class="vsub">'+gl(x.sub)+'</p>':'<p class="src">'+esc(x.record)+(x.note?'. '+esc(x.note):'')+'</p>')+
    '<div class="meta"><a class="lnk" style="margin:0" target="_blank" rel="noopener" href="'+x.url+'">'+(x.sub?'See the official roll call':'View the official record')+'</a>'+(x.bill_url?'<a class="lnk" style="margin:0" target="_blank" rel="noopener" href="'+x.bill_url+'">Read the bill</a>':'')+(x.court?'<a class="lnk" style="margin:0" target="_blank" rel="noopener" href="'+x.court.url+'">'+esc(x.court.label)+'</a>':'')+'</div></details></div></div>'};
- h+='<section class="sec said"><div class="sh"><span class="si" aria-hidden="true">&#8220;</span><div><h4>Said</h4><p>Their own words, from full transcripts</p></div></div>';
+ h+='<section class="sec said"><div class="sh"><span class="si" aria-hidden="true"></span><div><h4><span class="sdh">'+sdi('s')+'Said</span></h4><p>Their own words, from full transcripts</p></div></div>';
  h+=(SA.length?'':'<div class="empty">'+(sub==='all'&&e.noneSaid?esc(e.noneSaid):'No statement found on this subtopic.')+'</div>')+pageOf(SA,'s',c).map(saidItem).join('')+moreBtn(SA,'s',c);
  var DOf=DO.filter(function(x){return DF==='all'||dgroup(x)===DF});if(!DOf.length&&DO.length){DF='all';DOf=DO}
- h+='</section><section class="sec did"><div class="sh"><span class="si" aria-hidden="true">&#10003;</span><div><h4>Done</h4><p>Actions, from official records</p></div></div>'+typeBar(DO);
+ h+='</section><section class="sec did"><div class="sh"><span class="si" aria-hidden="true"></span><div><h4><span class="sdh">'+sdi('d')+'Done</span></h4><p>Actions, from official records</p></div></div>'+typeBar(DO);
  h+=(DO.length?'':'<div class="empty">'+(sub==='all'&&e.noneDid?esc(e.noneDid):'No action found on this subtopic.')+'</div>')+pageOf(DOf,'d',c).map(doneItem).join('')+moreBtn(DOf,'d',c);
  h+='</section>';
  return h+FOOT}
@@ -1413,7 +1643,8 @@ function compareBlock(c,e){
  return h+'</section>'}
 var mode='detail',cmpSel=null,cmpCustom=[];
 var RELATED={immigration:['asylum'],asylum:['immigration'],israel:['foreign'],foreign:['israel','trade'],economy:['trade','spending'],health:['abortion'],abortion:['health'],democracy:['speech','civil'],crime:['drugs','guns'],drugs:['crime'],trade:['economy'],spending:['economy']};
-function modebar(){return '<div class="modebar" role="tablist" aria-label="View">'+
+function guided(){return !!(GCH&&GCH.view&&GCH.view!=='Everything')}
+function modebar(){if(guided())return '';return '<div class="modebar" role="tablist" aria-label="View">'+
  (typeof STANCES!=='undefined'&&STANCES[topic]&&STANCES[topic].length?'<button role="tab" data-mode="groups" aria-selected="'+(mode==='groups')+'">Grouped by position</button>':'')+
   '<button role="tab" data-mode="detail" aria-selected="'+(mode==='detail')+'">One person at a time</button>'+
  '<button role="tab" data-mode="compare" aria-selected="'+(mode==='compare')+'">Compare side by side</button></div>'}
@@ -1441,8 +1672,8 @@ function compareView(vis){
    if(!e)return '<div class="cc none">—</div>';
    var said=e.said.filter(function(x){return (x.tags||[]).indexOf(t)>-1}),did=e.did.filter(function(x){return (x.tags||[]).indexOf(t)>-1});
    if(!said.length&&!did.length)return '<div class="cc none">Nothing found</div>';
-   return '<div class="cc" style="--c:'+k.c.c+'">'+said.map(function(x){return '<div class="ci"><span class="kind s">Said</span><q>'+esc(x.text.length>140?x.text.slice(0,137)+'…':x.text)+'</q><span class="cd">'+esc(x.date)+'</span></div>'}).join('')+
-     did.map(function(x){return '<div class="ci"><span class="kind d">Done</span><span>'+esc(x.text.length>140?x.text.slice(0,137)+'…':x.text)+'</span><span class="cd">'+esc(x.date)+' · '+esc(x.status)+'</span></div>'}).join('')+'</div>'}).join('')});
+   return '<div class="cc" style="--c:'+k.c.c+'">'+said.map(function(x){return '<div class="ci"><span class="kind s">'+sdi('s')+'Said</span><q>'+esc(x.text.length>140?x.text.slice(0,137)+'…':x.text)+'</q><span class="cd">'+esc(x.date)+'</span></div>'}).join('')+
+     did.map(function(x){return '<div class="ci"><span class="kind d">'+sdi('d')+'Done</span><span>'+esc(x.text.length>140?x.text.slice(0,137)+'…':x.text)+'</span><span class="cd">'+esc(x.date)+' · '+esc(x.status)+'</span></div>'}).join('')+'</div>'}).join('')});
  g+='</div></div><p class="src" style="margin-top:12px">Rows are subtopics. This compares saved entries only and doesn’t judge who is more consistent.</p>';
  return h+g}
 function wire(L){
@@ -1507,14 +1738,14 @@ function gViewToggle(){if(!gWide())return '';var g=gUseGrid();
 (function(){var w=gWide();try{window.addEventListener('resize',function(){var n=gWide();if(n!==w){w=n;if(typeof mode!=='undefined'&&mode==='groups')renderList()}})}catch(e){}})();
 function groupsView(vis){
  var tl=topicLabel(topic),G=(typeof STANCES!=='undefined'&&STANCES[topic])||[],ids=vis.map(function(c){return c.id});
- var h='<div class="thd big">'+ticon(topic)+'<span>'+esc(tl)+'</span></div>';
+ var h='<div class="thd big">'+ticon(topic)+'<span>'+esc(tl)+(GSUB&&GSUB!=='all'?' · '+esc(GSUB):'')+'</span></div>';
  if(!G.length)return h+'<div class="empty">Positions on '+esc(tl.toLowerCase())+' haven’t been grouped yet. “One person at a time” shows everyone’s full record.</div>';
  h+='<p class="pgnote">People are grouped when their own words or official actions, collected on PolitiViews, show the same position. Someone can be in several groups. '+(gUseGrid()?'A dot means that person is in the group; select it to read the entries behind it.':'Under each name are the entries that place them there.')+' Groups are proposed by AI and every cited entry is checked by software; PolitiViews doesn’t judge which position is right.</p>';
  var subs=[];G.forEach(function(g){if(g.sub&&subs.indexOf(g.sub)<0)subs.push(g.sub)});
  if(GSUB!=='all'&&subs.indexOf(GSUB)<0)GSUB='all';
  var shown=G.map(function(g,gi){return {g:g,gi:gi,m:g.members.filter(function(m){return ids.indexOf(m.id)>-1})}})
   .filter(function(o){return o.m.length&&(GSUB==='all'||o.g.sub===GSUB)});
- h+='<div class="pgbar" role="group" aria-label="Show positions on">'+(subs.length>1?'<button data-gsub="all" aria-pressed="'+(GSUB==='all')+'">All positions</button>'+subs.map(function(s){return '<button data-gsub="'+esc(s)+'" aria-pressed="'+(GSUB===s)+'">'+esc(s)+'</button>'}).join(''):'')+
+ h+='<div class="pgbar" role="group" aria-label="Show positions on">'+(subs.length>1&&!guided()?'<button data-gsub="all" aria-pressed="'+(GSUB==='all')+'">All positions</button>'+subs.map(function(s){return '<button data-gsub="'+esc(s)+'" aria-pressed="'+(GSUB===s)+'">'+esc(s)+'</button>'}).join(''):'')+
   (gUseGrid()?'':'<button class="pgx" data-gall="1">'+(shown.every(function(o){return GOPEN[topic+'|'+o.gi]})?'Collapse all':'Expand all')+'</button>')+gViewToggle()+'</div>';
  if(gUseGrid()&&shown.length){h+=groupsGrid(vis,shown)}else{
  h+='<div class="pglist">'+shown.map(function(o){var g=o.g,k=topic+'|'+o.gi,open=GOPEN[k];
@@ -1530,7 +1761,7 @@ function groupsView(vis){
  if(!shown.length)h+='<div class="empty">No groups match these filters.</div>';
  var inG={};shown.forEach(function(o){o.m.forEach(function(m){inG[m.id]=1})});
  var rest=vis.filter(function(c){return !inG[c.id]&&DATA[c.id].topics[topic]});
- if(rest.length)h+='<p class="pgnone"><span class="sublab">Not in a group '+(GSUB==='all'?'on this topic':'on '+esc(GSUB.toLowerCase()))+'</span>'+rest.map(function(c){return esc(c.name)}).join(', ')+'. Their entries didn’t match anyone else’s position closely enough. See their full record under “One person at a time.”</p>';
+ if(rest.length)h+='<p class="pgnone"><span class="sublab">Not in a group '+(GSUB==='all'?'on this topic':'on '+esc(GSUB.toLowerCase()))+'</span>'+rest.map(function(c){return esc(c.name)}).join(', ')+'. Their entries didn’t match anyone else’s position closely enough. '+(guided()?'Press “See all data” at the top to see their full record.':'See their full record under “One person at a time.”')+'</p>';
  return h+'<p class="note" style="margin-top:18px">Groups only use entries collected so far, so someone missing from a group may still hold that position. Spot a problem? Use the flag on the entry in that person’s full record.</p>'}
 function wireGroups(L){
  [].forEach.call(L.querySelectorAll('[data-gview]'),function(b){b.onclick=function(){GVIEW=b.dataset.gview;GSEL=null;renderList()}});
@@ -1544,7 +1775,176 @@ function wireGroups(L){
  var all=L.querySelector('[data-gall]');if(all)all.onclick=function(){var ds=L.querySelectorAll('details.pg'),open=![].every.call(ds,function(z){return z.open});
   [].forEach.call(ds,function(z){GOPEN[z.dataset.gk]=open});renderList()};
  [].forEach.call(L.querySelectorAll('[data-gopen]'),function(b){b.onclick=function(){mode='detail';active=b.dataset.gopen;sub='all';cmp=null;renderList();toDetail(L)}})}
+
+/* ---------- step-by-step guide after a search ---------- */
+var GSTEP=null,GCH={},GCMP=null;
+var GI={stand:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',cmp:'<path d="M8 3v18M16 3v18M3 8h5M16 16h5"/>',
+ bio:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',short:'<path d="M4 6h16M4 12h10"/>',
+ all:'<path d="M4 5h16M4 10h16M4 15h16M4 20h10"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+ agree:'<circle cx="7" cy="9" r="3"/><circle cx="17" cy="9" r="3"/><path d="M2 20c.8-3 2.8-5 5-5s4.2 2 5 5M12 20c.8-3 2.8-5 5-5s4.2 2 5 5"/>',
+ one:'<circle cx="12" cy="8" r="4"/><path d="M5 21c1.3-4 3.8-6 7-6s5.7 2 7 6"/>'};
+GI.vs='<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6 9.5h3M6 13h3"/><path d="M14.6 12.2l1.6 1.6 3-3.3"/>';
+function gico(k){return '<span class="gico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+GI[k]+'</svg></span>'}
+function gopt(key,icon,title,text,rec){return '<button class="gopt'+(rec?' rec':'')+'" data-g="'+key+'">'+gico(icon)+'<span class="gtx"><b>'+title+'</b><span>'+text+'</span></span>'+(rec?'<span class="grec">Start here</span>':'')+'<span class="garr" aria-hidden="true">→</span></button>'}
+function gwho(){return general&&cands[0]?cands[0]:null}
+function gSubs(){var G=(typeof STANCES!=='undefined'&&topic&&STANCES[topic])||[],s=[];G.forEach(function(g){if(g.sub&&s.indexOf(g.sub)<0)s.push(g.sub)});return s}
+function gnum(n,t){return '<p class="gstep">Step '+n+' of '+t+'</p>'}
+function gtopicTiles(pids){var tiles=TOPICLIST.filter(function(t){return pids.every(function(id){return DATA[id]&&DATA[id].topics[t.key]})});
+ return '<div class="gtiles">'+tiles.map(function(t){var n=pids.length===1?DATA[pids[0]].topics[t.key]:null;
+  return '<button class="gtile" data-gt="'+t.key+'">'+ticon(t.key)+'<span><b>'+esc(t.label)+'</b>'+(n?'<em>'+n.said.length+' said · '+n.did.length+' done</em>':'')+'</span></button>'}).join('')+'</div>'+
+  (tiles.length?'':'<div class="empty">No topic has entries for both yet.</div>')}
+function gpersonHead(c){return '<div class="ghead" style="--c:'+c.c+';--ct:'+c.ct+'">'+avatar(c)+'<span><b>'+esc(c.name)+'</b><em>'+esc(c.party)+(DATA[c.id].bio?' · '+esc(DATA[c.id].bio):'')+'</em></span></div>'}
+function guideView(){var c=gwho(),last=c?esc(c.name.split(' ').pop()):'',h='<section class="guide" aria-live="polite">';
+ if(c&&GSTEP==='ask'){h+=gpersonHead(c)+gnum(1,3)+'<h2 class="gq">What do you want to know about '+esc(c.name)+'?</h2><div class="gopts">'+
+   gopt('stand','stand','Where '+last+' stands on an issue','Pick a topic, like the economy or immigration, and see '+last+'’s own words and official record.',true)+
+   gopt('cmp','cmp','Compare '+last+' with someone else','See two people’s words and actions on the same topic, side by side.')+
+   gopt('bio','bio',''+last+'’s background','Offices held, what PolitiViews has collected, and a one-line summary for every topic.')+'</div>'}
+ else if(c&&GSTEP==='topics'){h+=gpersonHead(c)+gnum(2,3)+'<h2 class="gq">Which topic?</h2>'+gtopicTiles([c.id])}
+ else if(c&&GSTEP==='see'){h+=gpersonHead(c)+gnum(3,3)+'<h2 class="gq">How do you want to see '+last+' on '+esc(topicLabel(topic).toLowerCase())+'?</h2><div class="gopts">'+
+   gopt('vs','vs','Said vs. done','What they said next to what they did, lined up by subject.',true)+
+   gopt('short','short','The short version','A one-line summary and the most important quotes and actions.')+
+   gopt('all','all','Everything said and done','Every quote and official action, with what they said next to what they did.')+
+   gopt('time','time','Over time','The same record in date order, to see how it changed.')+
+   (STANCES&&STANCES[topic]&&STANCES[topic].length?gopt('agree','agree','Who agrees with '+last,'Everyone grouped by the positions they share on this topic.'):'')+
+   gopt('vs','cmp','Compare with others on this topic','Everyone’s record on this topic, side by side.')+'</div>'}
+ else if(c&&GSTEP==='cmpwho'){h+=gpersonHead(c)+gnum(2,3)+'<h2 class="gq">Compare '+last+' with whom?</h2><div class="gpeople">'+
+   C.filter(function(x){return x.id!==c.id}).map(function(x){return '<button class="gperson" data-gp="'+x.id+'" style="--c:'+x.c+';--ct:'+x.ct+'">'+avatar(x)+'<span><b>'+esc(x.name)+'</b><em>'+esc(x.party)+'</em></span></button>'}).join('')+'</div>'}
+ else if(c&&GSTEP==='cmptopic'){var o=C.filter(function(x){return x.id===GCMP})[0];
+  h+=gpersonHead(c)+gnum(3,3)+'<h2 class="gq">Compare '+last+' and '+esc(o.name.split(' ').pop())+' on which topic?</h2>'+gtopicTiles([c.id,o.id])}
+ else if(!c&&GSTEP==='ask'){var tl=topicLabel(topic),hasG=STANCES&&STANCES[topic]&&STANCES[topic].length;
+  h+='<div class="ghead topic">'+ticon(topic)+'<span><b>'+esc(tl)+'</b><em>'+C.length+' people on PolitiViews</em></span></div>'+gnum(1,2)+'<h2 class="gq">How do you want to look at '+esc(tl.toLowerCase())+'?</h2><div class="gopts">'+
+   gopt('one','one','One person’s record','Pick someone and see what they said and did on this topic.',true)+
+   (hasG?gopt('groups','agree','Who agrees with whom','Everyone grouped by the positions they share, with their own words for each.'):'')+
+   gopt('tcmp','cmp','Compare people side by side','Pick two or more people and see their records on this topic in columns.')+'</div>'}
+ else if(GSTEP==='gsub'){var tl2=topicLabel(topic),G2=STANCES[topic]||[],subs2=gSubs();
+  h+='<div class="ghead topic">'+ticon(topic)+'<span><b>'+esc(tl2)+'</b><em>Who agrees with whom</em></span></div>'+gnum(2,2)+'<h2 class="gq">Which part of '+esc(tl2.toLowerCase())+'?</h2><div class="gopts">'+
+   gopt('gsub-all','agree','All positions','The overall picture: every position group on '+esc(tl2.toLowerCase())+' ('+G2.length+' groups).',true)+
+   subs2.map(function(s){var n=G2.filter(function(g){return g.sub===s}).length;return gopt('gsub:'+esc(s),'agree',esc(s),n+(n===1?' position group':' position groups')+' on this part of the topic.')}).join('')+'</div>'}
+ else if(!c&&GSTEP==='onewho')h+=gfOneWho();
+ else if(!c&&GSTEP==='tcmpwho')h+=gPickView();
+ else if(!c&&GSTEP==='find')h+=gfView();
+ h+='</section>';if(GSTEP!=='find')h=h.replace('<section class="guide" aria-live="polite">','<section class="guide" aria-live="polite"><div class="gtopbar"><button class="gchange gseeall" data-gskip="1">See all data</button></div>');return h}
+function gcrumbs(){var pc=gwho()||(GORIG&&GORIG.general?GORIG.cands[0]:null),items=[];
+ var ml=GCH&&GCH.view==='Everything'?'All data':mode==='groups'?'Who agrees with whom':mode==='compare'?'Side by side':'One person’s record';
+ if(pc)items.push(['ask',pc.name]);
+ if(GCMP){var o=C.filter(function(x){return x.id===GCMP})[0];if(o)items.push(['cmpwho','vs '+o.name])}
+ if(topic)items.push([GCMP?'cmptopic':(pc?'topics':'ask'),topicLabel(topic)]);
+ if(general&&!topic)items.push([null,'Background']);
+ else if(general&&GCH&&GCH.view==='Everything')items.push(['see','All data']);
+ else if(general)items.push(['see',({key:'The short version',vs:'Said vs. done',side:'Everything said and done',time:'Over time'})[VIEW]||'The short version']);
+ else if(topic)items.push([pc&&!GCMP?'see':(mode==='groups'&&gSubs().length>1?'gsub':mode==='compare'?'tcmpwho':null),ml]);
+ if(topic&&mode==='groups'&&GSUB&&GSUB!=='all')items.push(['gsub',GSUB]);
+ if(!items.length)return '';
+ return '<nav class="gcrumbs" aria-label="Your steps"><span class="sublab">Your steps</span>'+items.map(function(it,i){var last=i===items.length-1;
+  return (i?'<span class="gsep" aria-hidden="true">›</span>':'')+(it[0]?'<button data-gback="'+it[0]+'"'+(last?' aria-current="step" title="Change this"':'')+'>'+esc(it[1])+'</button>':'<span'+(last?' aria-current="step"':'')+'>'+esc(it[1])+'</span>')}).join('')+
+  (guided()?'<button class="gchange gseeall" data-gseeall="1">See all data</button>':'')+'<button class="gchange" data-gback="ask">Start over</button></nav>'}
+function gopen(){GSTEP=null;renderTop();renderList();window.scrollTo({top:Math.min(window.scrollY,(document.getElementById('list')||{}).offsetTop-20||0)})}
+function wireGuide(L){
+ [].forEach.call(L.querySelectorAll('[data-g]'),function(b){b.onclick=function(){var g=b.dataset.g,c=gwho();
+  if(g==='stand'){GSTEP='topics'}
+  else if(g==='cmp'){GSTEP='cmpwho'}
+  else if(g==='bio'){topic=null;GCH={view:'Background'};gopen();return}
+  else if(g==='short'||g==='all'||g==='time'||g==='vs'){VIEW=g==='short'?'key':g==='all'?'side':g==='vs'?'vs':'time';mode='detail';GCH.view=b.querySelector('b').textContent;gopen();return}
+  else if(g==='agree'||g==='groups'){if(c){general=false;cands=C;active=null}mode='groups';GSUB='all';if(gSubs().length>1){GSTEP='gsub';renderList();window.scrollTo({top:0});return}GCH.view='Who agrees with whom';gopen();return}
+  else if(g==='gsub-all'||g.indexOf('gsub:')===0){mode='groups';GSUB=g==='gsub-all'?'all':g.slice(5);GCH.view='Who agrees with whom';gopen();return}
+  else if(g==='vs'){if(c){general=false;cands=C;active=null}mode='compare';cmpSel=null;GCH.view='Side by side';gopen();return}
+  else if(g==='one'){GSTEP='onewho'}
+  else if(g==='tcmp'){GPICK=(cmpSel&&cmpSel.length>1?cmpSel.slice():[]);GSTEP='tcmpwho'}
+  renderList();window.scrollTo({top:0})}});
+ [].forEach.call(L.querySelectorAll('[data-gt]'),function(b){b.onclick=function(){topic=b.dataset.gt;sub='all';
+  if(GSTEP==='cmptopic'){var c=gwho();general=false;cands=C;active=null;mode='compare';cmpSel=[c.id,GCMP];GCH.view='Side by side';gopen();return}
+  GSTEP='see';renderTop();renderList();window.scrollTo({top:0})}});
+ [].forEach.call(L.querySelectorAll('[data-gp]'),function(b){b.onclick=function(){GCMP=b.dataset.gp;GSTEP='cmptopic';renderList();window.scrollTo({top:0})}});
+ var sk=L.querySelector('[data-gskip]');if(sk)sk.onclick=function(){GCH={view:'Everything'};if(gwho())topic=null;else mode=(STANCES&&STANCES[topic]&&STANCES[topic].length)?'groups':'detail';gopen()}}
+function wireCrumbs(L){var sa=L.querySelector('[data-gseeall]');if(sa)sa.onclick=function(){GCH={view:'Everything'};GSUB='all';renderList();window.scrollTo({top:0})};
+ [].forEach.call(L.querySelectorAll('[data-gback]'),function(b){b.onclick=function(){var to=b.dataset.gback;
+  if(GORIG){general=GORIG.general;cands=GORIG.cands}
+  if(to==='ask'){GCH={};GCMP=null;if(gwho())topic=null;else topic=GORIG?GORIG.topic:topic}
+  if(to==='topics'||to==='cmpwho'){GCH={};topic=null;if(to==='cmpwho')GCMP=null}
+  if(to==='cmptopic'||to==='see'||to==='gsub'||to==='tcmpwho'){delete GCH.view}
+  if(to==='tcmpwho')GPICK=(cmpSel||[]).slice();
+  GSTEP=to;mode=gwho()?'detail':mode;renderTop();renderList();window.scrollTo({top:0})}})}
+
+
+/* ---------- topic path: pick who to compare (at least two) ---------- */
+var GPICK=[];
+function gPickView(){var tl=topicLabel(topic),n=GPICK.length;
+ return '<div class="ghead topic">'+ticon(topic)+'<span><b>'+esc(tl)+'</b><em>'+C.length+' people on PolitiViews</em></span></div>'+'<button class="back" data-gback2="ask">Back</button>'+gnum(2,2)+
+  '<h2 class="gq">Who do you want to compare on '+esc(tl.toLowerCase())+'?</h2><p class="gsubq">Pick at least two people.</p>'+
+  '<div class="gpeople gpick">'+C.map(function(x){var on=GPICK.indexOf(x.id)>-1,e=DATA[x.id].topics[topic];
+   return '<button class="gperson'+(on?' on':'')+'" data-gpick="'+x.id+'" aria-pressed="'+on+'" style="--c:'+x.c+';--ct:'+x.ct+'">'+avatar(x)+'<span><b>'+esc(x.name)+'</b><em>'+esc(x.party)+(e?' · '+e.said.length+' said · '+e.did.length+' done':' · nothing saved yet')+'</em></span><span class="gchk" aria-hidden="true"></span></button>'}).join('')+'</div>'+
+  '<div class="gpickbar"><button class="linkbtn" data-gpickall="1">'+(n===C.length?'Clear all':'Pick everyone')+'</button>'+
+  '<button class="gpickgo" data-gpickgo="1"'+(n<2?' disabled':'')+'>'+(n<2?(n===0?'Pick 2 or more people':'Pick 1 more person'):'Compare '+n+' people side by side →')+'</button></div>'}
+function wirePick(L){
+ [].forEach.call(L.querySelectorAll('[data-gpick]'),function(b){b.onclick=function(){var id=b.dataset.gpick,i=GPICK.indexOf(id);if(i>-1)GPICK.splice(i,1);else GPICK.push(id);
+  var y=window.scrollY;renderList();window.scrollTo(0,y);var nb=document.querySelector('[data-gpick="'+id+'"]');if(nb)nb.focus({preventScroll:true})}});
+ var a=L.querySelector('[data-gpickall]');if(a)a.onclick=function(){GPICK=GPICK.length===C.length?[]:C.map(function(x){return x.id});var y=window.scrollY;renderList();window.scrollTo(0,y)};
+ var g=L.querySelector('[data-gpickgo]');if(g)g.onclick=function(){if(GPICK.length<2)return;
+  general=false;cands=C;active=null;mode='compare';cmpSel=C.filter(function(x){return GPICK.indexOf(x.id)>-1}).map(function(x){return x.id});GCH.view='Side by side';gopen()}}
+/* ---------- topic path: pick a person, or look for something specific ---------- */
+var GFQ='',GFALL=false;
+var GALIAS={ice:['ICE','Immigration and Customs Enforcement'],cbp:['CBP','Customs and Border Protection'],aca:['ACA','Affordable Care Act','Obamacare'],obamacare:['Obamacare','Affordable Care Act','ACA'],
+ dhs:['DHS','Homeland Security'],fbi:['FBI'],irs:['IRS','Internal Revenue'],ira:['Inflation Reduction Act'],daca:['DACA','Deferred Action'],nato:['NATO'],idf:['IDF','Israel Defense Forces'],epa:['EPA','Environmental Protection Agency'],
+ 'detention centers':['detention center','detention facilit','detain'],'detention center':['detention center','detention facilit','detain'],detention:['detention','detain'],deportation:['deport'],deportations:['deport'],tariffs:['tariff'],guns:['gun','firearm']};
+function gfRes(q){q=q.trim();var al=GALIAS[q.toLowerCase()],alts=al||[q];
+ return alts.map(function(a){var acr=/^[A-Z]{2,5}$/.test(a);
+  if(acr)return new RegExp('\\b'+a+'s?\\b');
+  var ws=a.split(/\s+/).filter(Boolean).map(function(w){w=w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');if(!al&&w.length>4)w=w.replace(/(es|s)$/i,'');return w});
+  return new RegExp('\\b'+ws.join('\\w*[\\s-]+')+'\\w*','i')})}
+function gfHit(x,res){var hay=[x.text,x.ctx,x.kind,x.ai_explain,(x.tags||[]).join(' ')].filter(Boolean).join(' \n ');return res.some(function(r){return r.test(hay)})}
+function gfMark(t,res){t=String(t||'');var spans=[];res.forEach(function(r){var g=new RegExp(r.source,r.flags.indexOf('g')<0?r.flags+'g':r.flags),m;while((m=g.exec(t))){if(!m[0].length){g.lastIndex++;continue}spans.push([m.index,m.index+m[0].length])}});
+ spans.sort(function(a,b){return a[0]-b[0]});var out='',p=0;spans.forEach(function(sp){if(sp[0]<p)return;out+=esc(t.slice(p,sp[0]))+'<mark>'+esc(t.slice(sp[0],sp[1]))+'</mark>';p=sp[1]});return out+esc(t.slice(p))}
+function gfind(q,all){var res=gfRes(q),out=[];if(!q.trim())return out;
+ C.forEach(function(c){var tp=DATA[c.id].topics,keys=all?Object.keys(tp):[topic],hits=[];
+  keys.forEach(function(k){var e=tp[k];if(!e)return;
+   e.said.forEach(function(x){if(gfHit(x,res))hits.push({x:x,t:'said',k:k})});
+   e.did.forEach(function(x){if(gfHit(x,res))hits.push({x:x,t:'did',k:k})})});
+  var seen={};hits=hits.filter(function(h){var id=h.t+'|'+h.x.text;if(seen[id])return false;seen[id]=1;return true});
+  if(hits.length)out.push({c:c,hits:hits})});
+ out.sort(function(a,b){return b.hits.length-a.hits.length});return out}
+function gfWhy(x,res){var t=function(v){return v&&res.some(function(r){return r.test(v)})};if(t(x.text))return '';
+ if(t(x.ctx))return '<p class="gfw"><b>Context</b> '+gfMark(x.ctx,res)+'</p>';
+ if(t(x.ai_explain))return '<p class="gfw"><b>What it does</b> '+gfMark(x.ai_explain,res)+'</p>';
+ if(t(x.kind))return '';
+ var tg=(x.tags||[]).filter(function(g){return t(g)});return tg.length?'<p class="gfw"><b>Filed under</b> '+tg.map(function(g){return gfMark(g,res)}).join(', ')+'</p>':''}
+function gfChips(){var n={};C.forEach(function(c){var e=DATA[c.id].topics[topic];if(!e)return;e.said.concat(e.did).forEach(function(x){(x.tags||[]).forEach(function(t){n[t]=(n[t]||0)+1})})});
+ return Object.keys(n).sort(function(a,b){return n[b]-n[a]}).slice(0,10)}
+function gfBox(v){var tl=topicLabel(topic).toLowerCase(),ch=gfChips();
+ return '<form class="gfind" data-gfind="1" role="search"><label for="gfq">Look for something specific in '+esc(tl)+'</label><div class="gfrow"><input id="gfq" type="search" autocomplete="off" placeholder="Try a word or name, like ICE or detention centers" value="'+esc(v||'')+'"><button type="submit">Find</button></div>'+
+  (ch.length?'<div class="gfchips"><span class="sublab">Or try</span>'+ch.map(function(t){return '<button type="button" class="jump" data-gfq="'+esc(t)+'">'+esc(t)+'</button>'}).join('')+'</div>':'')+'</form>'}
+function gfView(){var tl=topicLabel(topic).toLowerCase(),r=gfind(GFQ,GFALL),res=gfRes(GFQ),n=0;r.forEach(function(p){n+=p.hits.length});
+ var h='<div class="ghead topic">'+ticon(topic)+'<span><b>'+esc(topicLabel(topic))+'</b><em>'+C.length+' people on PolitiViews</em></span></div>'+
+  '<button class="back" data-gback2="onewho">Back to choices</button>'+gfBox(GFQ)+
+  '<h2 class="gq gfh">'+(n?n+' '+(n===1?'entry':'entries')+' mention “'+esc(GFQ.trim())+'”':'Nothing mentions “'+esc(GFQ.trim())+'”')+(GFALL?' across all topics':' in '+esc(tl))+'</h2>';
+ if(!n){h+='<div class="empty">Nothing saved '+(GFALL?'on any topic':'on '+esc(tl))+' uses that word yet. Try a shorter or different word.'+(GFALL?'':' <button class="linkbtn" data-gfall="1">Search every topic instead</button>')+'</div>';return h}
+ h+='<p class="note gfnote">Only entries that use these words are shown. Someone missing from this list may still have a record on this topic, just not with these words.'+(GFALL?'':' <button class="linkbtn" data-gfall="1">Search every topic instead</button>')+'</p>';
+ r.forEach(function(p){var c=p.c;
+  h+='<section class="gfp" style="--c:'+c.c+';--ct:'+c.ct+'"><div class="gfph">'+avatar(c)+'<span><b>'+esc(c.name)+'</b><em>'+esc(c.party)+' · '+p.hits.length+' '+(p.hits.length===1?'entry':'entries')+'</em></span><button class="gfall" data-gfrec="'+c.id+'">See '+esc(c.name.split(' ').pop())+'’s full record →</button></div>';
+  p.hits.forEach(function(hh){var x=hh.x;
+   h+='<div class="gfi"><p class="gfk">'+(hh.t==='said'?'Said':esc(x.kind||'Did'))+' · '+esc(x.date||'')+(GFALL?' · '+esc(topicLabel(hh.k)):'')+'</p>'+
+    (hh.t==='said'?'<blockquote>“'+gfMark(x.text,res)+'”</blockquote>':'<p class="gfd">'+gfMark(x.text,res)+(x.status?' <span class="pill">'+esc(x.status)+'</span>':'')+'</p>')+
+    gfWhy(x,res)+
+    (x.url?'<a class="gfs" href="'+esc(x.url)+'" target="_blank" rel="noopener">Source: '+esc(hh.t==='said'?(x.where||'primary source'):(x.record||'official record'))+' ↗</a>':'')+'</div>'});
+  h+='</section>'});
+ return h}
+function gfOneWho(){var tl=topicLabel(topic).toLowerCase();
+ return '<div class="ghead topic">'+ticon(topic)+'<span><b>'+esc(topicLabel(topic))+'</b><em>'+C.length+' people on PolitiViews</em></span></div>'+'<button class="back" data-gback2="ask">Back</button>'+gnum(2,2)+
+  '<h2 class="gq">Whose record on '+esc(tl)+'?</h2><div class="gpeople">'+
+  C.map(function(x){var e=DATA[x.id].topics[topic];return '<button class="gperson" data-gone="'+x.id+'" style="--c:'+x.c+';--ct:'+x.ct+'">'+avatar(x)+'<span><b>'+esc(x.name)+'</b><em>'+esc(x.party)+(e?' · '+e.said.length+' said · '+e.did.length+' done':' · nothing saved yet')+'</em></span></button>'}).join('')+
+  '</div><div class="gor"><span>or</span></div>'+gfBox('')}
+function wireFind(L){
+ [].forEach.call(L.querySelectorAll('[data-gone],[data-gfrec]'),function(b){b.onclick=function(){var id=b.dataset.gone||b.dataset.gfrec,x=C.filter(function(p){return p.id===id})[0];
+  general=true;cands=[x];active=null;mode='detail';VIEW='key';sub='all';GCH={view:'The short version'};gopen()}});
+ var f=L.querySelector('[data-gfind]');if(f)f.onsubmit=function(ev){ev.preventDefault();var v=f.querySelector('input').value;if(!v.trim())return;GFQ=v;GFALL=false;GSTEP='find';renderList();window.scrollTo({top:0})};
+ [].forEach.call(L.querySelectorAll('[data-gfq]'),function(b){b.onclick=function(){GFQ=b.dataset.gfq;GFALL=false;GSTEP='find';renderList();window.scrollTo({top:0})}});
+ [].forEach.call(L.querySelectorAll('[data-gfall]'),function(b){b.onclick=function(){GFALL=true;renderList()}});
+ [].forEach.call(L.querySelectorAll('[data-gback2]'),function(b){b.onclick=function(){GSTEP=b.dataset.gback2;renderList();window.scrollTo({top:0})}})}
+var GORIG=null;
 function renderList(){var L=document.getElementById('list');
+ if(GSTEP){L.innerHTML=guideView();wireGuide(L);wireFind(L);wirePick(L);return}
+ renderList0();var cr=gcrumbs();if(cr){L.insertAdjacentHTML('afterbegin',cr);wireCrumbs(L)}
+ if(general&&!topic)[].forEach.call(L.querySelectorAll('[data-open-topic]'),function(b){b.onclick=function(){topic=b.dataset.openTopic;sub='all';mode='detail';GCH={};GSTEP='see';renderTop();renderList();window.scrollTo(0,0)}})}
+function renderList0(){var L=document.getElementById('list');
  if(general&&!topic){L.innerHTML=cover(cands[0]);
   [].forEach.call(L.querySelectorAll('[data-open-topic]'),function(b){b.onclick=function(){topic=b.dataset.openTopic;sub='all';mode='detail';renderTop();renderList();window.scrollTo(0,0)}});return}
  if(!general&&!topic){L.innerHTML='<div class="empty">No entries for “'+esc(cur)+'” yet. Try a topic from the <a href="#" data-q2="topics">topics list</a>.</div>';
@@ -1587,7 +1987,10 @@ function go(v){
  try{history.replaceState(null,'',v==='home'||v==='results'?location.pathname:'#'+v)}catch(e){}
  window.scrollTo(0,0)}
 function search(q){q=(q||'').trim();if(!q)return;cur=q;DF='all';sel='all';active=null;sub='all';cmpSel=null;cmpCustom=[];GSUB='all';GOPEN={};GSEL=null;
- var nm=findName(q);general=!!nm;cands=nm?[nm]:C;topic=findTopic(q)||null;mode=general?'detail':'groups';
+ var ppl=findPeople(q),nm=ppl[0];general=!!nm;cands=nm?[nm]:C;topic=findTopic(q)||null;mode=general?'detail':'groups';GCH={};GCMP=null;GSTEP=(general&&!topic)||(!general&&topic)?'ask':null;GORIG={general:general,cands:cands,topic:topic};
+ /* person + topic in one search: skip the steps */
+ if(nm&&topic&&ppl.length>1){general=false;cands=C;mode='compare';cmpSel=ppl.map(function(c){return c.id});GCH={view:'Side by side'};GORIG={general:false,cands:C,topic:topic}}
+ else if(nm&&topic){VIEW='key';GCH={view:'The short version'}}
  document.getElementById('q2').value=q;go('results');renderTop();renderList()}
 document.getElementById('f1').onsubmit=function(e){e.preventDefault();search(document.getElementById('q1').value)};
 document.getElementById('f2').onsubmit=function(e){e.preventDefault();search(document.getElementById('q2').value)};
@@ -1596,7 +1999,8 @@ document.getElementById('f2').onsubmit=function(e){e.preventDefault();search(doc
 var hh=(location.hash||'').slice(1);if(['about','how','labels','topics','glossary','corrections','review'].indexOf(hh)>-1)go(hh);
 renderTopics();glossaryPage();
 [].forEach.call(document.querySelectorAll('.tchip[data-q]'),function(b){var k=findTopic(b.dataset.q);if(k)b.innerHTML=ticon(k)+b.innerHTML});
-document.getElementById('list').addEventListener('click',function(ev){var b=ev.target.closest('[data-df],[data-view]');if(!b)return;
+document.getElementById('list').addEventListener('click',function(ev){var v=ev.target.closest('[data-vsgo]');if(v){VIEW='vs';if(GCH&&GCH.view&&GCH.view!=='Everything')GCH.view='Said vs. done';renderList();var d=document.querySelector('.vs');if(d)window.scrollTo({top:d.getBoundingClientRect().top+scrollY-120,behavior:'smooth'});return}
+ var b=ev.target.closest('[data-df],[data-view]');if(!b)return;
  if(b.dataset.df){DF=b.dataset.df;var c=C.filter(function(x){return x.id===active})[0];if(c)SHOWN[shownKey(c,'d')]=PAGE}
  if(b.dataset.view)VIEW=b.dataset.view;renderList()});
 /* home: live mini comparison */
@@ -1676,4 +2080,134 @@ document.getElementById('list').addEventListener('click',function(ev){var b=ev.t
 })();
 </script>
 
+
+<script>
+/* cover: one scroll glides a full screen between the photo and the next section, and never blocks input */
+(function(){
+ var DUR=950,anim=null,target=null,dirNow=0,coolUntil=0,ty=null,swiped=false;
+ function hero(){return document.querySelector('.phero')}
+ function onHome(){return document.body.classList.contains('home')&&hero()}
+ function edge(){var h=hero();return h?Math.round(h.getBoundingClientRect().top+window.scrollY+h.offsetHeight):0}
+ function maxY(){return document.documentElement.scrollHeight-window.innerHeight}
+ function setY(y){document.documentElement.style.scrollBehavior='auto';window.scrollTo(0,y);document.documentElement.style.scrollBehavior=''}
+ function go(y,dir){y=Math.max(0,Math.min(y,maxY()));if(anim)cancelAnimationFrame(anim);
+  var from=window.scrollY,t0=performance.now();target=y;dirNow=dir;
+  (function step(t){var k=Math.min(1,(t-t0)/DUR),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;setY(from+(y-from)*e);
+   if(k<1)anim=requestAnimationFrame(step);else{anim=null;target=null;coolUntil=performance.now()+450}})(t0)}
+ function want(dir){var y=window.scrollY,e=edge();
+  if(dir>0&&y<e-4)return e;
+  if(dir<0&&y>2&&y<=e+4)return 0;
+  return null}
+ /* returns true when the event was handled (so the page should not scroll natively) */
+ function nudge(dir){if(!onHome())return false;
+  if(anim){if(dir!==dirNow){var t=dir>0?edge():0;go(t,dir)}return true}      /* same way: already going; other way: turn around now */
+  if(performance.now()<coolUntil&&dir===dirNow)return true;                    /* swallow leftover trackpad glide right after landing */
+  var t=want(dir);if(t===null)return false;go(t,dir);return true}
+ window.addEventListener('wheel',function(ev){if(!onHome()||Math.abs(ev.deltaY)<1)return;if(nudge(ev.deltaY>0?1:-1))ev.preventDefault()},{passive:false});
+ window.addEventListener('touchstart',function(ev){ty=ev.touches[0].clientY;swiped=false},{passive:true});
+ window.addEventListener('touchmove',function(ev){if(!onHome()||ty===null)return;var d=ty-ev.touches[0].clientY;
+  if(swiped||anim){if(anim)ev.preventDefault();if(anim&&Math.abs(d)>14&&(d>0?1:-1)!==dirNow){ty=ev.touches[0].clientY;nudge(d>0?1:-1)}return}
+  if(Math.abs(d)<10)return;if(nudge(d>0?1:-1)){ev.preventDefault();swiped=true;ty=ev.touches[0].clientY}},{passive:false});
+ window.addEventListener('keydown',function(ev){if(!onHome())return;var tag=(ev.target&&ev.target.tagName)||'';if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(tag)&&ev.key===' ')return;if(/INPUT|TEXTAREA|SELECT/.test(tag))return;
+  var k=ev.key,dir=(k==='PageDown'||k==='ArrowDown'||(k===' '&&!ev.shiftKey))?1:(k==='PageUp'||k==='ArrowUp'||(k===' '&&ev.shiftKey))?-1:0;
+  if(dir&&nudge(dir))ev.preventDefault()});
+ document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('.scrollcue');if(!b||!onHome())return;ev.preventDefault();ev.stopImmediatePropagation();go(edge(),1)},true);
+})();
+</script>
+
+<script>(function(){function fh(){var f=document.querySelector('footer');if(f)document.documentElement.style.setProperty('--fh',f.offsetHeight+'px')}fh();window.addEventListener('resize',fh);window.addEventListener('load',fh)})();</script>
+<style id="pv-steps">.gtopbar{display:flex;justify-content:flex-end;margin:0 0 6px}.gseeall{font-weight:600}.gcrumbs .gseeall{margin-left:auto}.gcrumbs .gseeall+.gchange{margin-left:8px}</style>
+<style id="pv-compact">
+/* results pages: shorter banner so entries start higher on the screen */
+body .rhero{padding-top:118px;padding-bottom:22px}
+body .rhero .rhead,body .rhero h2{font-size:clamp(1.55rem,3vw,2.3rem);margin-bottom:6px}
+body .rhero .note{margin-bottom:14px;font-size:.95rem}
+@media (max-width:640px){body .rhero{padding-top:104px;padding-bottom:16px}}
+</style>
+<style id="pv-motion">
+/* ---- motion: gentle entrances and hover feedback ---- */
+@keyframes pvUp{from{opacity:0;translate:0 16px}to{opacity:1;translate:0 0}}
+@keyframes pvFade{from{opacity:0}to{opacity:1}}
+:root{--ease:cubic-bezier(.2,.7,.2,1)}
+/* cover photo: content rises in on load */
+.phero>.badge,.phero>h1,.phero>.lede,.phero>.search,.phero>.tchips{animation:pvUp .8s var(--ease) both}
+.phero>h1{animation-delay:.08s}.phero>.lede{animation-delay:.18s}.phero>.search{animation-delay:.28s}.phero>.tchips{animation-delay:.38s}
+.phero>.scrollcue{animation:pvFade 1s .7s both}
+body.home header{animation:pvFade .7s both}
+/* opening a page: the page fades in and its parts rise in turn */
+.view.pv-enter{animation:pvFade .45s ease both}
+.view.pv-enter>*{animation:pvUp .6s var(--ease) both}
+.view.pv-enter>*:nth-child(2){animation-delay:.06s}.view.pv-enter>*:nth-child(3){animation-delay:.12s}
+.view.pv-enter>*:nth-child(4){animation-delay:.18s}.view.pv-enter>*:nth-child(5){animation-delay:.24s}.view.pv-enter>*:nth-child(n+6){animation-delay:.3s}
+/* results: new content eases in whenever it changes */
+#list>*{animation:pvUp .5s var(--ease) both}
+#list>*:nth-child(2){animation-delay:.05s}#list>*:nth-child(n+3){animation-delay:.1s}
+.covergrid>*,.side>*,.pglist>*,.tgrid>*,.gopts>*,.gtiles>*,.gpeople>*,.mcols>*{animation:pvUp .5s var(--ease) both}
+.covergrid>*:nth-child(2),.side>*:nth-child(2),.pglist>*:nth-child(2),.tgrid>*:nth-child(2),.gopts>*:nth-child(2),.gtiles>*:nth-child(2),.gpeople>*:nth-child(2),.mcols>*:nth-child(2){animation-delay:.05s}
+.covergrid>*:nth-child(3),.side>*:nth-child(3),.pglist>*:nth-child(3),.tgrid>*:nth-child(3),.gopts>*:nth-child(3),.gtiles>*:nth-child(3),.gpeople>*:nth-child(3){animation-delay:.1s}
+.covergrid>*:nth-child(4),.side>*:nth-child(4),.pglist>*:nth-child(4),.tgrid>*:nth-child(4),.gopts>*:nth-child(4),.gtiles>*:nth-child(4),.gpeople>*:nth-child(4){animation-delay:.15s}
+.covergrid>*:nth-child(n+5),.side>*:nth-child(n+5),.pglist>*:nth-child(n+5),.tgrid>*:nth-child(n+5),.gopts>*:nth-child(n+5),.gtiles>*:nth-child(n+5),.gpeople>*:nth-child(n+5){animation-delay:.2s}
+.detail{animation:pvUp .5s var(--ease) both}
+/* opening a dropdown: its contents slide down softly */
+details[open]>*:not(summary){animation:pvUp .35s var(--ease) both}
+/* cover, second screen: parts rise in as you arrive */
+.pv-reveal .home2 .mini,.pv-reveal .home2 .tr{opacity:0;translate:0 22px;transition:opacity .7s var(--ease),translate .7s var(--ease)}
+.pv-reveal .home2.in .mini,.pv-reveal .home2.in .tr{opacity:1;translate:0 0}
+.pv-reveal .home2.in .tr:nth-child(1){transition-delay:.15s}.pv-reveal .home2.in .tr:nth-child(2){transition-delay:.22s}
+.pv-reveal .home2.in .tr:nth-child(3){transition-delay:.29s}.pv-reveal .home2.in .tr:nth-child(4){transition-delay:.36s}
+/* hover: cards lift a little, buttons respond */
+.pick,.tcard,.ctopic,.ptop,.gopt,.gtile,.gperson,.mcol,.tr,.mini{transition:translate .25s var(--ease),box-shadow .25s var(--ease),background-color .2s,border-color .2s}
+.pick:hover,.tcard:hover,.ctopic:hover,.ptop:hover,.gopt:hover,.gtile:hover,.gperson:hover,.mcol:hover{translate:0 -3px}
+button,.tchip,.chip,.sub,.tb,.vw,.jump,a{transition:background-color .2s,color .2s,border-color .2s,box-shadow .2s,scale .15s,opacity .2s}
+button:active,.tchip:active,.chip:active{scale:.97}
+.search{transition:box-shadow .25s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pv-reveal .home2 .mini,.pv-reveal .home2 .tr{opacity:1;translate:none}}
+/* said vs. done */
+.vsgo{display:inline-flex;align-items:center;gap:6px;margin:4px 0 18px;font:600 15px var(--sans);padding:11px 18px;border-radius:999px;border:1.5px solid var(--ink,#111);background:var(--glass,#fff);color:var(--ink,#111);cursor:pointer}
+.vsgo:hover{background:#111;color:#fff}
+.vstop{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 14px}
+.vst{border:1px solid var(--line);border-radius:var(--r,18px);padding:16px 18px;background:var(--glass,#fff);box-shadow:var(--shadow,none)}
+.vst b{display:inline-block;font-size:2rem;line-height:1;margin:6px 8px 0 0}.vst em{font-style:normal;color:var(--muted)}
+.vst .vsd{display:block;margin-top:6px;font-size:13.5px;color:var(--muted)}
+.vsk{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:#EEF1F4}
+.vst.s .vsk,.vsc.s .vsk{background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c)}
+.vsjump{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 16px}.vsjump a{color:inherit;font-weight:600;font-size:14px}
+.vshead{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 18px;margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.vsrow{border:1px solid var(--line);border-radius:var(--r,18px);background:var(--glass,#fff);padding:14px 18px 10px;margin:0 0 12px;scroll-margin-top:110px}
+.vsrow h4{margin:0 0 10px;font-size:1.05rem;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.vsrow h4 em{font-style:normal;font-weight:500;font-size:13.5px;color:var(--muted)}
+.vscols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.vsc{min-width:0}.vsc .vsk.m{display:none}
+.vsc.s{border-right:1px solid var(--line);padding-right:16px}
+.vsc .ti-i{margin:0 0 14px}.vsc .ti-i:last-child{margin-bottom:6px}
+.vsnone{color:var(--muted);font-size:14px;font-style:italic;margin:4px 0 8px}
+.vsmore summary{cursor:pointer;font-weight:600;font-size:14px;margin:6px 0 8px}
+@media(max-width:700px){.vstop{grid-template-columns:1fr 1fr}.vst b{font-size:1.6rem}.vshead{display:none}.vscols{grid-template-columns:1fr}.vsc.s{border-right:0;padding-right:0;border-bottom:1px dashed var(--line);padding-bottom:8px}.vsc .vsk.m{display:inline-block;margin:2px 0 6px}}
+/* said / done icons */
+svg.sdi{width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.35em;flex:0 0 auto}
+.sdh{display:inline-flex;align-items:center;gap:.3em}.sh h4 svg.sdi{margin-right:0;width:.95em;height:.95em;vertical-align:-.1em;margin-right:.3em}
+.tk svg.sdi,.kind svg.sdi,.vsk svg.sdi{width:1.2em;height:1.2em;margin-right:.3em}
+/* pick people to compare */
+.gsubq{margin:-8px 0 16px;color:var(--muted)}
+.gpick .gperson{position:relative;padding-right:46px}
+.gpick .gchk{position:absolute;right:14px;top:50%;width:22px;height:22px;margin-top:-11px;border:2px solid var(--line);border-radius:7px;background:#fff}
+.gpick .gperson.on{border-color:var(--ink,#111);box-shadow:0 0 0 1px var(--ink,#111)}
+.gpick .gperson.on .gchk{background:#111;border-color:#111}
+.gpick .gperson.on .gchk::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.gpickbar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 6px;padding:10px 10px 10px 18px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow,0 4px 18px rgba(0,0,0,.08))}
+.gpickgo{font:600 15px var(--sans);padding:12px 20px;border:0;border-radius:999px;background:#111;color:#fff;cursor:pointer}
+.gpickgo:disabled{background:#E6E8EB;color:#6B7280;cursor:not-allowed}
+@media(max-width:560px){.gpickbar{border-radius:18px;flex-direction:column-reverse;align-items:stretch;padding:10px}.gpickgo{width:100%}}
+</style>
+<script>
+/* motion helpers: page-open animation and the cover's second-screen reveal */
+(function(){
+ var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ var orig=window.go;
+ if(typeof orig==='function'){window.go=function(v){orig.apply(this,arguments);if(reduce)return;
+  var el=document.getElementById('v-'+v);if(!el)return;el.classList.remove('pv-enter');void el.offsetWidth;el.classList.add('pv-enter');
+  clearTimeout(el._pvT);el._pvT=setTimeout(function(){el.classList.remove('pv-enter')},1200)}}
+ var h2=document.querySelector('.home2');
+ if(h2&&!reduce&&'IntersectionObserver' in window){document.documentElement.classList.add('pv-reveal');
+  new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)h2.classList.add('in');else if(e.intersectionRatio===0)h2.classList.remove('in')})},{threshold:[0,.25]}).observe(h2)}
+})();
+</script>
 </body></html>

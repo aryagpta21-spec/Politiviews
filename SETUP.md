@@ -45,6 +45,12 @@ position groups in `stances-more.js` fill any topic the database hasn't grouped 
   `reviewer` and `reviewed_at`.
 - **See what each run did:** the `runs` table, or the run's log under **Actions**.
 
+## Hosting on AWS (optional)
+
+`infra/` holds the AWS setup (S3 + CloudFront, staging and production copies) and `.github/workflows/deploy-site.yml`
+deploys to it. Until you follow `infra/README.md`, those deploy runs finish without doing anything, and GitHub Pages
+keeps working as before.
+
 ## Good to know
 
 - Supabase pauses free projects after a week with no activity. The nightly update keeps it active.

@@ -55,3 +55,16 @@ jobs:
         id: deploy
         continue-on-error: true   # if Pages isn't switched on yet, the update still succeeds
         uses: actions/deploy-pages@v4
+
+  # After the nightly update, rebuild the page from the database and put it on AWS (production).
+  # Does nothing until AWS is set up (see infra/README.md).
+  aws:
+    needs: daily
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: ./.github/workflows/deploy-site.yml
+    with:
+      target: production
+    secrets: inherit
