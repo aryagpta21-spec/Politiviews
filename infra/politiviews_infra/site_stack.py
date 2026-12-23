@@ -22,7 +22,7 @@ from .github_stack import github_provider_arn
 
 
 class SiteStack(cdk.Stack):
-    def __init__(self, scope: Construct, cid: str, *, env_name: str, github_repo: str, github_environment: str,
+    def __init__(self, scope: Construct, cid: str, *, env_name: str, github_subject: str, github_environment: str,
                  domain_names: list, hosted_zone_id: str = "", zone_name: str = "", **kw):
         super().__init__(scope, cid, **kw)
         prod = env_name == "production"
@@ -96,7 +96,8 @@ class SiteStack(cdk.Stack):
                 route53.ARecord(self, f"A{i}", zone=zone, record_name=rec, target=target)
                 route53.AaaaRecord(self, f"AAAA{i}", zone=zone, record_name=rec, target=target)
 
-        # Only this repository's GitHub environment can use the deploy role (e.g. ...:environment:production).
+        # Only this repository's GitHub environment can use the deploy role. GitHub names the repository with its
+        # permanent ID numbers (repo:OWNER@ID/REPO@ID), so a renamed or re-created repository can't take over.
         role = iam.Role(
             self, "GitHubDeployRole",
             description=f"GitHub Actions deploys the PolitiViews {env_name} site",
@@ -104,7 +105,7 @@ class SiteStack(cdk.Stack):
             assumed_by=iam.WebIdentityPrincipal(github_provider_arn(self), conditions={
                 "StringEquals": {
                     "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                    "token.actions.githubusercontent.com:sub": f"repo:{github_repo}:environment:{github_environment}",
+                    "token.actions.githubusercontent.com:sub": f"{github_subject}:environment:{github_environment}",
                 },
             }),
         )

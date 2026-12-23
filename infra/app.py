@@ -7,7 +7,8 @@ Stacks (all in us-east-1, which CloudFront certificates require):
   PolitiViews-Production  the public site
 
 Settings come from cdk.json "context" or -c on the command line:
-  github_repo            owner/repo allowed to deploy            (default aryagpta21-spec/politiviews)
+  github_oidc_subject    who may deploy, as GitHub's sign-in token names the repository:
+                         repo:OWNER@OWNER_ID/REPO@REPO_ID (see infra/README.md); ":environment:<name>" is added
   domain                 e.g. politiviews.org; empty = use the CloudFront address only
   hosted_zone_id         the Route 53 hosted zone for that domain (needed when domain is set)
   create_oidc_provider   "true" to create GitHub's OIDC provider (cdk.json says "false": this project's account has one)
@@ -27,7 +28,7 @@ def ctx(name, default=""):
     return default if v is None else str(v).strip()
 
 
-repo = ctx("github_repo", "aryagpta21-spec/politiviews")
+subject = ctx("github_oidc_subject", "repo:aryagpta21-spec@363826220/Politiviews@1480257937")  # compared exactly
 domain = ctx("domain").lower().rstrip(".")
 zone_id = ctx("hosted_zone_id")
 create_oidc = ctx("create_oidc_provider", "false").lower() == "true"
@@ -48,7 +49,7 @@ for env_name, gh_env, names in (
     ("production", "production", [domain, f"www.{domain}"] if domain else []),
 ):
     st = SiteStack(app, f"PolitiViews-{env_name.capitalize()}", env=env,
-                   env_name=env_name, github_repo=repo, github_environment=gh_env,
+                   env_name=env_name, github_subject=subject, github_environment=gh_env,
                    domain_names=names, hosted_zone_id=zone_id,
                    zone_name=domain, description=f"PolitiViews website ({env_name})")
     if github:

@@ -154,6 +154,19 @@ with your email address. AWS emails you if spending heads past it.
 4. Update `SITE_URL` in both GitHub environments to the new addresses.
 5. When the AWS site works at the domain, you can turn off GitHub Pages (**Settings → Pages**).
 
+## If a deploy says "Not authorized to perform sts:AssumeRoleWithWebIdentity"
+
+The deploy role only trusts the exact name in GitHub's sign-in token, compared letter for letter. GitHub names
+this repository with its permanent ID numbers, and `github_oidc_subject` in `infra/cdk.json` must match that name:
+
+```
+repo:aryagpta21-spec@363826220/Politiviews@1480257937
+```
+
+The format is `repo:OWNER@OWNER_ID/REPO@REPO_ID`. To find the numbers for another repository:
+`gh api repos/OWNER/REPO --jq '"\(.owner.id) \(.id)"'`. Also check that the GitHub environment is named exactly
+`staging` or `production`. After changing `cdk.json`, run `npx aws-cdk@2 deploy --all` again.
+
 ## Everyday use
 
 - **Preview a change:** push a branch with a pull request. The staging deploy comments on the pull request with
