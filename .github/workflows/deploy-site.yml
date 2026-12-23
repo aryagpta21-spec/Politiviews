@@ -64,7 +64,7 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
 
       - uses: actions/setup-python@v5
-        if: steps.ready.outputs.ok == 'true' && env.TARGET == 'production'
+        if: steps.ready.outputs.ok == 'true' && env.TARGET == 'production' && vars.PV_JOBS_ON_AWS != 'true'
         with:
           python-version: "3.12"
 
@@ -72,9 +72,12 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PV_JOBS_ON_AWS: ${{ vars.PV_JOBS_ON_AWS }}
         run: |
           mkdir -p public
-          if [ "$TARGET" = "production" ]; then
+          # With the jobs on AWS the data lives in Aurora, which GitHub can't reach: the page shell comes from the
+          # template and the data from the read API (the template's own data is only the fallback).
+          if [ "$TARGET" = "production" ] && [ "$PV_JOBS_ON_AWS" != "true" ]; then
             if [ -z "$DATABASE_URL" ]; then echo "::error::DATABASE_URL secret is missing"; exit 1; fi
             pip install -q -r requirements.txt
             (cd pipeline && python -m politiviews.export_site)
@@ -100,7 +103,7 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         run: |
           url="${SITE_URL%/}"
-          if curl -sf --max-time 45 "$url/api/people" -o "$RUNNER_TEMP/people.json" \
+          if curl -sf --max-time 90 "$url/api/people" -o "$RUNNER_TEMP/people.json" \
              && jq -e '.people | length > 0' "$RUNNER_TEMP/people.json" > /dev/null 2>&1; then
             cp "$RUNNER_TEMP/api-page.html" public/index.html
             echo "mode=api" >> "$GITHUB_OUTPUT"
@@ -131,12 +134,12 @@ jobs:
         run: |
           url="${SITE_URL%/}"
           start=$SECONDS
-          curl -sf --max-time 45 "$url/api/people" -o "$RUNNER_TEMP/people.json" || { echo "::error::/api/people failed after the deploy"; exit 1; }
+          curl -sf --max-time 90 "$url/api/people" -o "$RUNNER_TEMP/people.json" || { echo "::error::/api/people failed after the deploy"; exit 1; }
           ids=$(jq -r '.people[].id' "$RUNNER_TEMP/people.json")
           bad=""; n=0
           for id in $ids; do
             n=$((n + 1))
-            code=$(curl -s --max-time 45 -o /dev/null -w '%{http_code}' "$url/api/person/$id" || true)
+            code=$(curl -s --max-time 90 -o /dev/null -w '%{http_code}' "$url/api/person/$id" || true)
             [ "$code" = "200" ] || bad="$bad $id:$code"
           done
           secs=$((SECONDS - start))

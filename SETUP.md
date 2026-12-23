@@ -47,9 +47,10 @@ position groups in `stances-more.js` fill any topic the database hasn't grouped 
 
 ## Hosting on AWS (optional)
 
-`infra/` holds the AWS setup (S3 + CloudFront, staging and production copies) and `.github/workflows/deploy-site.yml`
-deploys to it. Until you follow `infra/README.md`, those deploy runs finish without doing anything, and GitHub Pages
-keeps working as before.
+`infra/` holds the AWS setup: the website (S3 + CloudFront, staging and production), the read API (`/api/*`), and
+the database (Aurora) with the nightly and weekly jobs on Fargate. `.github/workflows/deploy-site.yml` deploys the
+site. Follow `infra/README.md`. Once the jobs run on AWS, the repository variable `PV_JOBS_ON_AWS=true` stops the
+GitHub jobs described above.
 
 ## Good to know
 

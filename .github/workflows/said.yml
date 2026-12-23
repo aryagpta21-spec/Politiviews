@@ -1,4 +1,5 @@
 name: Collect Said quotes (weekly)
+# Once the jobs run on AWS (infra/README.md, phase 3), set the repository variable PV_JOBS_ON_AWS to true and this stops.
 
 # Finds new speeches, statements and floor remarks for every active person, picks quotes for every topic,
 # saves them to the database, and rebuilds the site files. Downloads are cached between runs, so after the
@@ -15,6 +16,7 @@ on:
 
 jobs:
   said:
+    if: vars.PV_JOBS_ON_AWS != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:

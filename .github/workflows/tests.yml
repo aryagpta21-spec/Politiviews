@@ -1,0 +1,25 @@
+name: Tests
+
+# Runs the pipeline and API tests on every push and pull request (the nightly job also ran them before it moved to AWS).
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Pipeline and API tests
+        working-directory: pipeline
+        run: python -m pytest tests -q
+      - name: Shell scripts
+        run: shellcheck infra/run-job.sh infra/jobs/migrate.sh

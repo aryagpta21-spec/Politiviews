@@ -17,6 +17,7 @@ from aws_cdk import (
     aws_route53 as route53,
     aws_route53_targets as targets,
     aws_s3 as s3,
+    aws_ssm as ssm,
 )
 from constructs import Construct
 
@@ -26,7 +27,7 @@ from .github_stack import github_provider_arn
 
 class SiteStack(cdk.Stack):
     def __init__(self, scope: Construct, cid: str, *, env_name: str, github_subject: str, github_environment: str,
-                 domain_names: list, hosted_zone_id: str = "", zone_name: str = "", **kw):
+                 domain_names: list, data, hosted_zone_id: str = "", zone_name: str = "", **kw):
         super().__init__(scope, cid, **kw)
         prod = env_name == "production"
 
@@ -68,7 +69,7 @@ class SiteStack(cdk.Stack):
                 cloudfront.ResponseCustomHeader(header="X-Robots-Tag", value="noindex, nofollow", override=True)]),
         )
 
-        api = ReadApi(self, "Api", env_name=env_name)
+        api = ReadApi(self, "Api", env_name=env_name, data=data)
         # API answers stay cached until a deploy clears them (the Lambda asks for that with s-maxage). Nothing from
         # the visitor's request is part of the cache key except the path, so every visitor shares the same answers.
         api_cache = cloudfront.CachePolicy(
@@ -94,7 +95,7 @@ class SiteStack(cdk.Stack):
                 response_headers_policy=headers,
             ),
             additional_behaviors={"/api/*": cloudfront.BehaviorOptions(
-                origin=origins.FunctionUrlOrigin.with_origin_access_control(api.url),
+                origin=origins.FunctionUrlOrigin.with_origin_access_control(api.url, read_timeout=cdk.Duration.seconds(60)),
                 viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
                 allowed_methods=cloudfront.AllowedMethods.ALLOW_GET_HEAD,
                 compress=True,
@@ -141,6 +142,11 @@ class SiteStack(cdk.Stack):
         cdk.CfnOutput(self, "AwsRoleArn", value=role.role_arn, description="GitHub variable AWS_ROLE_ARN")
         cdk.CfnOutput(self, "SiteBucketName", value=bucket.bucket_name, description="GitHub variable SITE_BUCKET")
         cdk.CfnOutput(self, "DistributionId", value=dist.distribution_id, description="GitHub variable DISTRIBUTION_ID")
+        # The nightly job (data stack) finds each site here, to clear its cache and load the API answers.
+        from .data_stack import SITES_PATH
+        ssm.StringParameter(self, "SiteDistributionId", parameter_name=f"{SITES_PATH}/{env_name}/distribution-id",
+                            string_value=dist.distribution_id)
+        ssm.StringParameter(self, "SiteUrl", parameter_name=f"{SITES_PATH}/{env_name}/url", string_value=url)
         cdk.CfnOutput(self, "ApiFunctionName", value=api.function.function_name,
                       description="Lambda behind /api/* (its logs are in CloudWatch under this name)")
         cdk.CfnOutput(self, "SiteAddress", value=url, description="GitHub variable SITE_URL")
