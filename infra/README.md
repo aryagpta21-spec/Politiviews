@@ -53,8 +53,16 @@ If a later command still stops with `Cannot use the jsii package cache`, run
 aws iam list-open-id-connect-providers
 ```
 
-If the output lists `token.actions.githubusercontent.com`, add `-c create_oidc_provider=false` to every
-`cdk` command below. If the list is empty, leave it off.
+`cdk.json` assumes the account **already has** GitHub's provider (`token.actions.githubusercontent.com` in that
+list), because this project's account does. If it's there, check that it accepts the audience GitHub uses:
+
+```bash
+aws iam get-open-id-connect-provider --query ClientIDList --open-id-connect-provider-arn \
+  arn:aws:iam::$(aws sts get-caller-identity --query Account --output text):oidc-provider/token.actions.githubusercontent.com
+```
+
+The output must include `"sts.amazonaws.com"`. If the list from the first command is **empty** (a new account), add
+`-c create_oidc_provider=true` to every `cdk` command below, so CDK creates the provider.
 
 ### 4. Prepare the account for CDK (once per account and region)
 
@@ -67,6 +75,10 @@ npx aws-cdk@2 bootstrap aws://$(aws sts get-caller-identity --query Account --ou
 ```bash
 npx aws-cdk@2 deploy --all
 ```
+
+If it prints `current credentials could not be used to assume ... cdk-hnb659fds-...-role ... Proceeding anyway`,
+you're probably signed in as the account's **root user**, which AWS doesn't allow to switch into roles. The deploy
+still works. For everyday work, an administrator user from IAM Identity Center is safer than root.
 
 CDK shows the IAM permissions it's about to create and asks `Do you wish to deploy these changes (y/n)?`. Read
 them, then type `y`. It takes about 5 to 10 minutes, mostly waiting for CloudFront. At the end, each site stack

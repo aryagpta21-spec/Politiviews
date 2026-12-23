@@ -18,10 +18,12 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from .github_stack import github_provider_arn
+
 
 class SiteStack(cdk.Stack):
     def __init__(self, scope: Construct, cid: str, *, env_name: str, github_repo: str, github_environment: str,
-                 oidc_provider_arn: str, domain_names: list, hosted_zone_id: str = "", zone_name: str = "", **kw):
+                 domain_names: list, hosted_zone_id: str = "", zone_name: str = "", **kw):
         super().__init__(scope, cid, **kw)
         prod = env_name == "production"
 
@@ -81,7 +83,8 @@ class SiteStack(cdk.Stack):
                              for s in (403, 404)],
             price_class=cloudfront.PriceClass.PRICE_CLASS_100,  # North America and Europe edges: the cheapest tier
             http_version=cloudfront.HttpVersion.HTTP2_AND_3,
-            minimum_protocol_version=cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+            # Only applies with your own certificate; CloudFront's default address has a fixed policy.
+            minimum_protocol_version=cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021 if cert else None,
             domain_names=domain_names or None,
             certificate=cert,
         )
@@ -98,7 +101,7 @@ class SiteStack(cdk.Stack):
             self, "GitHubDeployRole",
             description=f"GitHub Actions deploys the PolitiViews {env_name} site",
             max_session_duration=cdk.Duration.hours(1),
-            assumed_by=iam.WebIdentityPrincipal(oidc_provider_arn, conditions={
+            assumed_by=iam.WebIdentityPrincipal(github_provider_arn(self), conditions={
                 "StringEquals": {
                     "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
                     "token.actions.githubusercontent.com:sub": f"repo:{github_repo}:environment:{github_environment}",
