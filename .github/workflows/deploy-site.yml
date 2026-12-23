@@ -1,0 +1,149 @@
+name: Deploy site to AWS
+
+# Where each run goes:
+#   push to any branch except main (site changes)  -> staging     page = site/template.html as it is on the branch
+#   push to main (site changes), or the nightly run -> production  page rebuilt from the database
+#   Actions tab > Run workflow                      -> you choose
+# Until infra/README.md is done for an environment, runs finish without deploying anything.
+
+on:
+  push:
+    paths:
+      - "site/**"
+      - ".github/workflows/deploy-site.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write        # lets the job sign in to AWS through GitHub's OIDC token
+  pull-requests: write   # lets a staging run comment on the branch's pull request
+
+concurrency:
+  group: deploy-${{ inputs.target || (github.ref == 'refs/heads/main' && 'production') || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.target || (github.ref == 'refs/heads/main' && 'production') || 'staging' }}
+      url: ${{ vars.SITE_URL }}
+    env:
+      TARGET: ${{ inputs.target || (github.ref == 'refs/heads/main' && 'production') || 'staging' }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.DISTRIBUTION_ID }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - name: Check that AWS is set up for this environment
+        id: ready
+        run: |
+          if [ -z "$AWS_ROLE_ARN" ] || [ -z "$SITE_BUCKET" ] || [ -z "$DISTRIBUTION_ID" ] || [ -z "$SITE_URL" ]; then
+            echo "::notice::AWS isn't set up for the '$TARGET' environment yet, so nothing was deployed. See infra/README.md."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.ok == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.ready.outputs.ok == 'true' && env.TARGET == 'production'
+        with:
+          python-version: "3.12"
+
+      - name: Build the page
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          mkdir -p public
+          if [ "$TARGET" = "production" ]; then
+            if [ -z "$DATABASE_URL" ]; then echo "::error::DATABASE_URL secret is missing"; exit 1; fi
+            pip install -q -r requirements.txt
+            (cd pipeline && python -m politiviews.export_site)
+            cp site/site-data.json public/
+          else
+            cp site/template.html site/index.html
+          fi
+          cp site/index.html site/said-more.js site/stances-more.js site/capitol-aoc.jpg public/
+          grep -q '<title>PolitiViews</title>' public/index.html || { echo "::error::Built page has no PolitiViews title"; exit 1; }
+          ls -la public
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: politiviews-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: Upload to S3
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          # Files the page loads first, then the page itself, so visitors never get a page whose files are missing.
+          aws s3 sync public/ "s3://$SITE_BUCKET/" --delete --exclude index.html \
+            --cache-control "public, max-age=300" --no-progress
+          aws s3 cp public/index.html "s3://$SITE_BUCKET/index.html" \
+            --cache-control "no-cache" --content-type "text/html; charset=utf-8" --no-progress
+
+      - name: Clear the CloudFront cache
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*" \
+               --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$id"
+
+      - name: Check the live copy
+        id: check
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          url="${SITE_URL%/}"
+          ok=""
+          for _ in 1 2 3 4 5 6; do
+            code=$(curl -sS --compressed -o "$RUNNER_TEMP/page.html" -w '%{http_code}' "$url/" || true)
+            if [ "$code" = "200" ] && cmp -s "$RUNNER_TEMP/page.html" public/index.html; then ok=1; break; fi
+            sleep 10
+          done
+          enc=$( (curl -sS -o /dev/null -D - -H 'Accept-Encoding: br, gzip' "$url/" || true) | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')
+          files=""
+          for f in said-more.js stances-more.js capitol-aoc.jpg; do
+            files="$files $f:$(curl -sS -o /dev/null -w '%{http_code}' "$url/$f" || true)"
+          done
+          http=$(curl -sS -o /dev/null -w '%{http_code}' "http://${url#*://}/" || true)
+          {
+            echo "## $TARGET deploy"
+            echo
+            echo "- Address: $url"
+            echo "- Page matches this build: $([ -n "$ok" ] && echo yes || echo NO)"
+            echo "- Compression: ${enc:-none}"
+            echo "- Files:$files"
+            echo "- Plain http redirects: $([ "$http" = "301" ] && echo yes || echo "no ($http)")"
+            echo "- Commit: ${GITHUB_SHA::7}"
+          } | tee -a "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/summary.md"
+          [ -n "$ok" ] || { echo "::error::The live page doesn't match this build"; exit 1; }
+          case "$files" in *:[!2]*) echo "::error::A site file didn't load:$files"; exit 1;; esac
+
+      - name: Comment on the pull request
+        if: always() && steps.ready.outputs.ok == 'true' && env.TARGET == 'staging' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number')
+          [ -n "$pr" ] || { echo "No open pull request for $GITHUB_REF_NAME"; exit 0; }
+          { [ -f "$RUNNER_TEMP/summary.md" ] && cat "$RUNNER_TEMP/summary.md" || echo "## staging deploy failed before the check step"; echo; \
+            echo "Run log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; \
+            [ "${{ job.status }}" = "success" ] && echo "Result: passed" || echo "Result: **failed**"; } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"

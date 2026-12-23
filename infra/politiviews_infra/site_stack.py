@@ -1,0 +1,120 @@
+"""One copy of the PolitiViews website: a private S3 bucket served through CloudFront.
+
+- The bucket is never public. CloudFront reads it through Origin Access Control (OAC).
+- CloudFront compresses the page (the 1.7 MB index.html shrinks a lot) and forces HTTPS.
+- With a domain: a certificate (ACM, checked through DNS) and Route 53 records (IPv4 + IPv6).
+- A role that only GitHub Actions in this repository's matching GitHub environment can use. It can upload
+  to this one bucket and clear this one distribution's cache, and nothing else.
+"""
+import aws_cdk as cdk
+from aws_cdk import (
+    aws_certificatemanager as acm,
+    aws_cloudfront as cloudfront,
+    aws_cloudfront_origins as origins,
+    aws_iam as iam,
+    aws_route53 as route53,
+    aws_route53_targets as targets,
+    aws_s3 as s3,
+)
+from constructs import Construct
+
+
+class SiteStack(cdk.Stack):
+    def __init__(self, scope: Construct, cid: str, *, env_name: str, github_repo: str, github_environment: str,
+                 oidc_provider_arn: str, domain_names: list, hosted_zone_id: str = "", zone_name: str = "", **kw):
+        super().__init__(scope, cid, **kw)
+        prod = env_name == "production"
+
+        bucket = s3.Bucket(
+            self, "SiteBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            object_ownership=s3.ObjectOwnership.BUCKET_OWNER_ENFORCED,
+            versioned=prod,  # production keeps earlier versions of each file, so a bad deploy can be rolled back
+            lifecycle_rules=[s3.LifecycleRule(noncurrent_version_expiration=cdk.Duration.days(30))] if prod else None,
+            removal_policy=cdk.RemovalPolicy.RETAIN if prod else cdk.RemovalPolicy.DESTROY,
+            auto_delete_objects=not prod,
+        )
+
+        zone = cert = None
+        if domain_names:
+            zone = route53.HostedZone.from_hosted_zone_attributes(
+                self, "Zone", hosted_zone_id=hosted_zone_id, zone_name=zone_name)
+            cert = acm.Certificate(
+                self, "Cert", domain_name=domain_names[0],
+                subject_alternative_names=domain_names[1:] or None,
+                validation=acm.CertificateValidation.from_dns(zone))
+
+        headers = cloudfront.ResponseHeadersPolicy(
+            self, "Headers",
+            comment=f"PolitiViews {env_name} security headers",
+            security_headers_behavior=cloudfront.ResponseSecurityHeadersBehavior(
+                content_type_options=cloudfront.ResponseHeadersContentTypeOptions(override=True),
+                frame_options=cloudfront.ResponseHeadersFrameOptions(
+                    frame_option=cloudfront.HeadersFrameOption.SAMEORIGIN, override=True),
+                referrer_policy=cloudfront.ResponseHeadersReferrerPolicy(
+                    referrer_policy=cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override=True),
+                strict_transport_security=cloudfront.ResponseHeadersStrictTransportSecurity(
+                    access_control_max_age=cdk.Duration.days(365), include_subdomains=False, override=True),
+            ),
+            # Keep previews out of search engines; the public site stays indexable.
+            custom_headers_behavior=None if prod else cloudfront.ResponseCustomHeadersBehavior(custom_headers=[
+                cloudfront.ResponseCustomHeader(header="X-Robots-Tag", value="noindex, nofollow", override=True)]),
+        )
+
+        dist = cloudfront.Distribution(
+            self, "Site",
+            comment=f"PolitiViews {env_name}",
+            default_root_object="index.html",
+            default_behavior=cloudfront.BehaviorOptions(
+                origin=origins.S3BucketOrigin.with_origin_access_control(bucket),
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                allowed_methods=cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+                compress=True,
+                cache_policy=cloudfront.CachePolicy.CACHING_OPTIMIZED,
+                response_headers_policy=headers,
+            ),
+            # A missing file shows the home page instead of an S3 error.
+            error_responses=[cloudfront.ErrorResponse(http_status=s, response_http_status=200,
+                                                      response_page_path="/index.html", ttl=cdk.Duration.minutes(1))
+                             for s in (403, 404)],
+            price_class=cloudfront.PriceClass.PRICE_CLASS_100,  # North America and Europe edges: the cheapest tier
+            http_version=cloudfront.HttpVersion.HTTP2_AND_3,
+            minimum_protocol_version=cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+            domain_names=domain_names or None,
+            certificate=cert,
+        )
+
+        if zone:
+            for i, name in enumerate(domain_names):
+                rec = name[: -len(zone_name)].rstrip(".") or None  # None = the bare domain
+                target = route53.RecordTarget.from_alias(targets.CloudFrontTarget(dist))
+                route53.ARecord(self, f"A{i}", zone=zone, record_name=rec, target=target)
+                route53.AaaaRecord(self, f"AAAA{i}", zone=zone, record_name=rec, target=target)
+
+        # Only this repository's GitHub environment can use the deploy role (e.g. ...:environment:production).
+        role = iam.Role(
+            self, "GitHubDeployRole",
+            description=f"GitHub Actions deploys the PolitiViews {env_name} site",
+            max_session_duration=cdk.Duration.hours(1),
+            assumed_by=iam.WebIdentityPrincipal(oidc_provider_arn, conditions={
+                "StringEquals": {
+                    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                    "token.actions.githubusercontent.com:sub": f"repo:{github_repo}:environment:{github_environment}",
+                },
+            }),
+        )
+        role.add_to_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[bucket.bucket_arn]))
+        role.add_to_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+                                               resources=[bucket.arn_for_objects("*")]))
+        role.add_to_policy(iam.PolicyStatement(
+            actions=["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
+            resources=[f"arn:{cdk.Aws.PARTITION}:cloudfront::{cdk.Aws.ACCOUNT_ID}:distribution/{dist.distribution_id}"]))
+
+        url = f"https://{domain_names[0]}" if domain_names else f"https://{dist.distribution_domain_name}"
+        # These four values go into the GitHub environment as variables (see infra/README.md).
+        cdk.CfnOutput(self, "AwsRoleArn", value=role.role_arn, description="GitHub variable AWS_ROLE_ARN")
+        cdk.CfnOutput(self, "SiteBucketName", value=bucket.bucket_name, description="GitHub variable SITE_BUCKET")
+        cdk.CfnOutput(self, "DistributionId", value=dist.distribution_id, description="GitHub variable DISTRIBUTION_ID")
+        cdk.CfnOutput(self, "SiteAddress", value=url, description="GitHub variable SITE_URL")
