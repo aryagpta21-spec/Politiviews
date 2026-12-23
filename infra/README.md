@@ -37,11 +37,15 @@ as you. Nothing needs installing on your computer, and no keys leave AWS.
 ### 2. Get the code
 
 ```bash
+chmod go-w ~      # CloudShell's home folder lets other users write to it, and CDK refuses to run until that's fixed
 git clone https://github.com/aryagpta21-spec/politiviews.git
 cd politiviews/infra
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+If a later command still stops with `Cannot use the jsii package cache`, run
+`export JSII_RUNTIME_PACKAGE_CACHE=disabled` and try again. That turns the cache off for this CloudShell window.
 
 ### 3. Check whether the account already trusts GitHub
 
