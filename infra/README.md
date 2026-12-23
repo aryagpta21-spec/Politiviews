@@ -174,12 +174,17 @@ Until the API answers, deploys keep the data inside the page and print a warning
 ### Set it up (once, about 10 minutes)
 
 1. **Store the database address in AWS**, in CloudShell. This is the same connection string as the
-   `DATABASE_URL` secret in GitHub. Paste it when the command waits; it isn't shown or saved in the shell history:
+   `DATABASE_URL` secret in GitHub: the Supabase **Session pooler** string with your password filled in. It starts
+   with `postgresql://postgres.` and contains `pooler.supabase.com`. When asked, paste it and press Enter. Nothing
+   appears while you paste (on purpose), and it isn't saved in the shell history:
 
    ```bash
-   read -rs PV_DB && aws ssm put-parameter --name /politiviews/database-url --type SecureString \
-     --value "$PV_DB" --overwrite && unset PV_DB && echo saved
+   read -rsp 'Paste the database connection string, then press Enter: ' PV_DB; echo
+   aws ssm put-parameter --name /politiviews/database-url --type SecureString --value "$PV_DB" --overwrite && unset PV_DB && echo saved
    ```
+
+   To check it's stored, without showing it:
+   `aws ssm get-parameter --name /politiviews/database-url --query 'Parameter.[Name,Type,Version]' --output text`
 
 2. **Add the API to both site copies:**
 
