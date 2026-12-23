@@ -4,7 +4,7 @@
     "github_repo": "aryagpta21-spec/politiviews",
     "domain": "",
     "hosted_zone_id": "",
-    "create_oidc_provider": "true",
+    "create_oidc_provider": "false",
     "@aws-cdk/aws-signer:signingProfileNamePassedToCfn": true,
     "@aws-cdk/core:newStyleStackSynthesis": true,
     "@aws-cdk/core:stackRelativeExports": true,

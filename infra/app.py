@@ -2,7 +2,7 @@
 """PolitiViews on AWS, phase 1: the website.
 
 Stacks (all in us-east-1, which CloudFront certificates require):
-  PolitiViews-GitHub      the account's sign-in link for GitHub Actions (one per AWS account)
+  PolitiViews-GitHub      the account's sign-in link for GitHub Actions (one per AWS account; skipped if it exists)
   PolitiViews-Staging     a private S3 bucket + CloudFront site for previews of branches
   PolitiViews-Production  the public site
 
@@ -10,7 +10,7 @@ Settings come from cdk.json "context" or -c on the command line:
   github_repo            owner/repo allowed to deploy            (default aryagpta21-spec/politiviews)
   domain                 e.g. politiviews.org; empty = use the CloudFront address only
   hosted_zone_id         the Route 53 hosted zone for that domain (needed when domain is set)
-  create_oidc_provider   "false" if this AWS account already has GitHub's OIDC provider
+  create_oidc_provider   "true" to create GitHub's OIDC provider (cdk.json says "false": this project's account has one)
 """
 import os
 
@@ -30,7 +30,7 @@ def ctx(name, default=""):
 repo = ctx("github_repo", "aryagpta21-spec/politiviews")
 domain = ctx("domain").lower().rstrip(".")
 zone_id = ctx("hosted_zone_id")
-create_oidc = ctx("create_oidc_provider", "true").lower() != "false"
+create_oidc = ctx("create_oidc_provider", "false").lower() == "true"
 
 if domain and not zone_id:
     raise SystemExit("domain is set but hosted_zone_id is not. See infra/README.md, step 'Use your own domain'.")
@@ -38,8 +38,10 @@ if domain and not zone_id:
 env = cdk.Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region="us-east-1")
 tags = {"project": "politiviews"}
 
-github = GitHubOidcStack(app, "PolitiViews-GitHub", env=env, create_provider=create_oidc,
-                         description="PolitiViews: lets GitHub Actions sign in to this AWS account without stored keys")
+# The account's GitHub sign-in provider. If the account already has one, there's nothing to create.
+github = GitHubOidcStack(app, "PolitiViews-GitHub", env=env,
+                         description="PolitiViews: lets GitHub Actions sign in to this AWS account without stored keys"
+                         ) if create_oidc else None
 
 for env_name, gh_env, names in (
     ("staging", "staging", [f"staging.{domain}"] if domain else []),
@@ -47,9 +49,10 @@ for env_name, gh_env, names in (
 ):
     st = SiteStack(app, f"PolitiViews-{env_name.capitalize()}", env=env,
                    env_name=env_name, github_repo=repo, github_environment=gh_env,
-                   oidc_provider_arn=github.provider_arn, domain_names=names, hosted_zone_id=zone_id,
+                   domain_names=names, hosted_zone_id=zone_id,
                    zone_name=domain, description=f"PolitiViews website ({env_name})")
-    st.add_dependency(github)
+    if github:
+        st.add_stack_dependency(github)  # create the provider first; no cross-stack exports are used
 
 for k, v in tags.items():
     cdk.Tags.of(app).add(k, v)
