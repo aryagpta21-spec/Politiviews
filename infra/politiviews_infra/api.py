@@ -19,7 +19,39 @@ from constructs import Construct
 REPO = Path(__file__).resolve().parents[2]
 API_SRC = REPO / "infra" / "api"
 PIPELINE_PKG = REPO / "pipeline" / "politiviews"
-PACKAGES = ["psycopg[binary]>=3.1,<4", "requests>=2.31,<3"]
+# typing-extensions is listed on purpose: psycopg only asks for it on Python < 3.13, and pip judges that by the Python
+# doing the packaging, not Lambda's 3.12, so it gets left out when packaging on a newer Python.
+PACKAGES = ["psycopg[binary]>=3.1,<4", "typing-extensions>=4.6", "requests>=2.31,<3"]
+# How Lambda's runtime looks to package requirements (used to check nothing it needs is missing).
+LAMBDA_ENV = {"python_version": "3.12", "python_full_version": "3.12.0", "implementation_name": "cpython",
+              "platform_python_implementation": "CPython", "sys_platform": "linux", "platform_system": "Linux",
+              "platform_machine": "aarch64", "os_name": "posix", "platform_release": "", "platform_version": "",
+              "implementation_version": "3.12.0"}
+
+
+def check_bundle(out: Path):
+    """Fail the build if any bundled package needs another package (for Lambda's Python 3.12) that isn't there."""
+    import email
+    from pip._vendor.packaging.markers import default_environment
+    from pip._vendor.packaging.requirements import Requirement
+    from pip._vendor.packaging.utils import canonicalize_name
+    env = {**default_environment(), **LAMBDA_ENV}
+    dists = {}
+    for meta in out.glob("*.dist-info/METADATA"):
+        msg = email.message_from_string(meta.read_text(encoding="utf-8", errors="replace"))
+        dists[canonicalize_name(msg["Name"])] = msg.get_all("Requires-Dist") or []
+    wanted_extras = {"psycopg": {"binary"}}
+    missing = []
+    for name, reqs in dists.items():
+        for line in reqs:
+            r = Requirement(line)
+            extras = wanted_extras.get(name, set()) | {""}
+            if r.marker and not any(r.marker.evaluate({**env, "extra": x}) for x in extras):
+                continue
+            if canonicalize_name(r.name) not in dists:
+                missing.append(f"{name} needs {r.name}")
+    if missing:
+        raise RuntimeError("The Lambda package is missing: " + "; ".join(sorted(set(missing))))
 
 
 @jsii.implements(cdk.ILocalBundling)
@@ -36,6 +68,7 @@ class _PipBundle:
                "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:",
                "--platform", "manylinux2014_aarch64", "--platform", "manylinux_2_28_aarch64", *PACKAGES]
         subprocess.run(cmd, check=True)
+        check_bundle(out)
         return True
 
 
