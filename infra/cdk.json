@@ -2,8 +2,8 @@
   "app": "python3 app.py",
   "context": {
     "github_oidc_subject": "repo:aryagpta21-spec@363826220/Politiviews@1480257937",
-    "domain": "",
-    "hosted_zone_id": "",
+    "domain": "politiviews.org",
+    "hosted_zone_id": "Z04644833BYOTC5WPRQE5",
     "create_oidc_provider": "false",
     "@aws-cdk/aws-signer:signingProfileNamePassedToCfn": true,
     "@aws-cdk/core:newStyleStackSynthesis": true,
