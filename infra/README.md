@@ -179,10 +179,13 @@ Do these in order, in CloudShell, from your `politiviews` folder. Nothing change
    cd ~/politiviews && git pull && cd infra && npx aws-cdk@2 deploy --all && cd ..
    ```
 
-2. **Tell AWS where the old database is, once, for the copy.** This is your Supabase **Session pooler** connection
-   string with your password filled in: Supabase → your project → **Connect** → **Session pooler**, then put your
-   password in place of `[YOUR-PASSWORD]`. When asked, paste it and press Enter. Nothing appears while you paste
-   (on purpose):
+2. **Tell AWS where the old database is, once, for the copy.** Easiest: let GitHub do it. In GitHub, go to
+   **Actions → Copy the database address to AWS (one time) → Run workflow**. It checks that the `DATABASE_URL`
+   secret can log in (printing only the number of people), then stores it in AWS without ever printing it.
+
+   Or paste it yourself: your Supabase **Session pooler** connection string with your password filled in
+   (Supabase → your project → **Connect** → **Session pooler**, then put your password in place of
+   `[YOUR-PASSWORD]`). When asked, paste it and press Enter. Nothing appears while you paste (on purpose):
 
    ```bash
    read -rsp 'Paste the Supabase connection string, then press Enter: ' PV_DB; echo

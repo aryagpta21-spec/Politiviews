@@ -1,0 +1,50 @@
+name: Copy the database address to AWS (one time)
+
+# Stores GitHub's DATABASE_URL secret in AWS (SSM SecureString /politiviews/supabase-url) for the one-time
+# Supabase-to-Aurora copy (infra/README.md, phase 3). The address is never printed: this repository is public and so
+# are its Actions logs. Run it from the Actions tab; it only runs on main (the production environment).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the saved address can log in (prints only a count)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          [ -n "$DATABASE_URL" ] || { echo "::error::The DATABASE_URL secret isn't set."; exit 1; }
+          pip install -q "psycopg[binary]"
+          python - <<'PY'
+          import os, psycopg
+          with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=20) as con:
+              n = con.execute("select count(*) from people").fetchone()[0]
+          print(f"The saved address works. People in the database: {n}")
+          PY
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: politiviews-copy-address-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: Store it in AWS (never printed)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          # Passed in a file, not on the command line.
+          python3 -c 'import json, os; print(json.dumps({"Name": "/politiviews/supabase-url", "Type": "SecureString", "Overwrite": True, "Value": os.environ["DATABASE_URL"]}))' > "$RUNNER_TEMP/param.json"
+          aws ssm put-parameter --cli-input-json "file://$RUNNER_TEMP/param.json" > /dev/null
+          rm -f "$RUNNER_TEMP/param.json"
+          echo "Stored in AWS as /politiviews/supabase-url. Next: infra/run-job.sh copy"
