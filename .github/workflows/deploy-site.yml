@@ -70,7 +70,7 @@ jobs:
           # from this site's read API (/api/*), which serves what's in Aurora.
           mkdir -p public
           (cd pipeline && python3 -m politiviews.api_page ../site/template.html ../public/index.html)
-          cp site/said-more.js site/stances-more.js site/capitol-aoc.jpg site/pv-aws.js public/
+          cp site/capitol-aoc.jpg site/pv-aws.js public/
           grep -q '<title>PolitiViews</title>' public/index.html || { echo "::error::Built page has no PolitiViews title"; exit 1; }
           ls -la public
 
@@ -162,7 +162,7 @@ jobs:
           done
           enc=$( (curl -sS -o /dev/null -D - -H 'Accept-Encoding: br, gzip' "$url/" || true) | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')
           files=""
-          for f in said-more.js stances-more.js capitol-aoc.jpg pv-aws.js; do
+          for f in capitol-aoc.jpg pv-aws.js; do
             files="$files $f:$(curl -sS -o /dev/null -w '%{http_code}' "$url/$f" || true)"
           done
           http=$(curl -sS -o /dev/null -w '%{http_code}' "http://${url#*://}/" || true)

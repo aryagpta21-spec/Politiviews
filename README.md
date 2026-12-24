@@ -55,10 +55,11 @@ flowchart TB
 - **Readers' flags and the editor tools** (approvals, photos, flags inbox) use Cognito, Lambda function URLs and
   DynamoDB, with an audit log.
 - **The admin page** (`/#admin`, for the Cognito group `admins`) shows visitors and page views by day (counted
-  without cookies), AI spending against the monthly cap, and a form for maintaining position groups.
+  without cookies), AI spending against the monthly cap, a form for maintaining position groups, and settings
+  (AI budget and models, flag limits).
 - **Official sources:** Congress.gov, GovInfo, the Federal Register, Senate.gov, the House Clerk and the American
   Presidency Project. The Claude API writes plain-language summaries, groups positions and defines glossary terms,
-  capped at `PV_MONTHLY_BUDGET`.
+  capped by the monthly budget on the Admin page (Settings).
 
 Everything in AWS is defined in `infra/` (AWS CDK) and deployed from GitHub. Details: [infra/README.md](infra/README.md).
 
@@ -81,9 +82,8 @@ The Claude-hosted PolitiViews artifact is only a sketchpad for trying ideas. It 
 |---|---|
 | `site/template.html` | The whole page: layout, search, views, editor tools. It also holds a data snapshot the sketchpad uses; deploys strip it out |
 | `site/pv-aws.js` | Browser side of flags and editor sign-in (Cognito, request signing) |
-| `site/said-more.js`, `site/stances-more.js` | Extra quotes and position groups the page merges in |
 | `pipeline/politiviews/` | Data collection: `daily.py` (nightly), `said.py` (weekly), `actions.py`, `bulkcache.py`, `summarize.py`, `stances.py`, `glossary.py`; `export_site.py` builds what the API serves |
-| `db/` | Schema and seed data (people, offices, topics, glossary) |
+| `db/` | Schema and seed data (people, offices, topics, glossary); `db/extras/` holds quotes and position groups imported once (`politiviews.import_extras`) |
 | `infra/` | AWS CDK app (`politiviews_infra/`), read API and admin database access (`api/`), flag, editor, admin and visitor functions (`edit/`), job runner (`jobs/run.py`), CloudShell helpers (`run-job.sh`, `add-editor.sh`, `add-admin.sh`) |
 | `.github/workflows/` | `tests.yml`, `deploy-site.yml`, `deploy-infra.yml`, `run-job.yml` |
 | `SAID.md` | How "Said" quotes are collected |
@@ -97,8 +97,8 @@ The Claude-hosted PolitiViews artifact is only a sketchpad for trying ideas. It 
   - Merge. The next nightly job fills them in.
 - **Run a job now or see last night's log:** **Actions → Run a job** in GitHub (or ask Claude).
 - **Manage editors and admins:** `infra/add-editor.sh` and `infra/add-admin.sh` in AWS CloudShell (see `infra/README.md`).
-- **Position groups, AI spending, visitors:** the Admin page on the live site.
-- **Change the AI budget:** `PV_MONTHLY_BUDGET` on the job tasks in `infra/politiviews_infra/data_stack.py`.
+- **Position groups, AI spending, visitors, settings:** the Admin page on the live site.
+- **Change the AI budget, AI models or flag limits:** the Admin page's Settings tab.
 
 ## Working locally
 

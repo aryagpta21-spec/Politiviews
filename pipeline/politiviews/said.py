@@ -2,7 +2,6 @@
 
     python -m politiviews.said                       # all active people, uses the database
     python -m politiviews.said --people r,d --no-ai  # some people, rules only
-    python -m politiviews.said --no-db --out site/said-more.js   # no database: write the site add-on file
 
 Steps (each one is cached, so reruns only do new work):
   1. list   - find documents where the person speaks, from the sources set for them in SAID_SOURCES:
@@ -14,7 +13,7 @@ Steps (each one is cached, so reruns only do new work):
               for each person and topic it reads the top candidates and keeps only the person's own
               stated positions on that topic, dropping jokes, descriptions of opponents and off-topic lines.
               Without a key, the rule-based ranking is used as is.
-  5. save   - store as entries (side 'said') in the database, or write a JSON/JS file with --no-db.
+  5. save   - store as entries (side 'said') in the database.
 
 To add a person: add one line to SAID_SOURCES with their sources. Nothing else changes.
 """
@@ -364,38 +363,16 @@ def save_db(con, result):
     return n
 
 
-def write_js(result, path):
-    js = ("var SAID_MORE=" + json.dumps(result, ensure_ascii=False) + ";\n" + MERGE_JS)
-    Path(path).write_text(js, encoding="utf-8")
-
-
-MERGE_JS = """function pvMergeSaid(D){if(!D)return;Object.keys(SAID_MORE).forEach(function(p){if(!D[p]||!D[p].topics)return;var T=D[p].topics;
- Object.keys(SAID_MORE[p]).forEach(function(t){var add=SAID_MORE[p][t];if(!add||!add.length)return;var e=T[t];
-  if(!e){e=T[t]={key:'',summary:'',said:[],did:[],noneSaid:'No statement on this topic found in the sources collected so far.',noneDid:'No official action on this topic found in the records collected so far.'}}
-  var have={};e.said.forEach(function(x){have[x.text]=1});add.forEach(function(x){if(!have[x.text]){e.said.push(x);have[x.text]=1}});
-  if(/^No statement on this topic collected yet/.test(e.key||''))e.key=''})})}
-(function(){var store;try{Object.defineProperty(window,'DATA',{configurable:true,enumerable:true,
- get:function(){return store},set:function(v){store=v;try{pvMergeSaid(v)}catch(e){}}})}catch(e){}})();
-"""
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--people", default=",".join(SAID_SOURCES))
     ap.add_argument("--per-topic", type=int, default=10)
     ap.add_argument("--no-ai", action="store_true")
-    ap.add_argument("--no-db", action="store_true")
-    ap.add_argument("--out", default=str(ROOT / "site" / "said-more.js"))
     a = ap.parse_args()
     people = [p for p in a.people.split(",") if p in SAID_SOURCES]
-    budget = float(os.environ.get("PV_MONTHLY_BUDGET", "10"))
-    if a.no_db:
-        result, spent = run(people, a.per_topic, not a.no_ai, budget)
-        write_js(result, a.out)
-        print(f"wrote {a.out}; AI cost ${spent:.2f}")
-        return
-    from . import store
+    from . import settings, store
     con = store.connect()
+    budget = settings.apply(con)["monthly_budget_usd"]       # Admin page > Settings
     left = budget - store.spent_this_month(con)
     result, spent = run(people, a.per_topic, not a.no_ai, left)
     if spent:

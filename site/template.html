@@ -1,7 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>PolitiViews</title>
-<script src="said-more.js"></script>
-<script src="stances-more.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1160,7 +1158,7 @@ body.home main{padding-bottom:0!important}
   </section>
 
   <section class="view info wide" id="v-admin"><h2>Admin</h2>
-    <p class="lead">Visitors, AI spending and position groups. Only admins see this page.</p>
+    <p class="lead">Visitors, AI spending, position groups and settings. Only admins see this page.</p>
     <div id="adminbody"></div>
   </section>
 
@@ -2141,7 +2139,7 @@ document.addEventListener('click',async function(ev){
  if(ev.target.closest('[data-signout]')){PVAWS.signOut();EDITOR=false;ADMIN=false;FLAGS=null;document.getElementById('nav-review').hidden=true;document.getElementById('nav-admin').hidden=true;renderReview();renderAdmin();
   if(!document.body.classList.contains('home'))renderList()}});
 /* ---------- Admin page (#admin): visitors, AI spending, position groups. AWS copy only; admins only. ---------- */
-var ADMIN=false,ADM={tab:'visitors',days:30,stats:null,spend:null,st:null,topic:null,ents:{},msg:''};
+var ADMIN=false,ADM={tab:'visitors',days:30,stats:null,spend:null,st:null,topic:null,ents:{},msg:'',set:null};
 async function checkAdmin(){if(!window.PVAWS||!PVAWS.hasAdmin())return;
  try{await PVAWS.admin('GET','/me');ADMIN=true;document.getElementById('nav-admin').hidden=false;renderAdmin();if(ADM.tab==='visitors'&&!ADM.stats)admLoad()}
  catch(e){ADMIN=false;document.getElementById('nav-admin').hidden=true;renderAdmin()}}
@@ -2150,6 +2148,7 @@ function num(v){return (Number(v)||0).toLocaleString('en-US')}
 async function admLoad(){var t=ADM.tab;
  try{if(t==='visitors')ADM.stats=(await PVAWS.admin('GET','/stats?days='+ADM.days)).days;
   else if(t==='spend')ADM.spend=await PVAWS.admin('GET','/spend');
+  else if(t==='settings')ADM.set=await PVAWS.admin('GET','/settings');
   else if(t==='groups'){ADM.st=await PVAWS.admin('GET','/stances'+(ADM.topic?'?topic='+encodeURIComponent(ADM.topic):''));ADM.topic=ADM.st.topic}}
  catch(e){ADM.msg=e.status===503?'The database is waking up. Try again in a few seconds.':(e.message||'Couldn’t load that.')}
  renderAdmin()}
@@ -2176,6 +2175,20 @@ function admSpend(){var s=ADM.spend;if(!s)return '<p class="note">Loading…</p>
  if(s.by_month.length)h+='<h3>By month</h3><table class="admtable"><tbody>'+s.by_month.map(function(r){return '<tr><td>'+esc(r.month)+'</td><td class="n">'+money(r.usd)+'</td></tr>'}).join('')+'</tbody></table>';
  if(s.recent.length)h+='<details><summary>Latest calls</summary><table class="admtable"><thead><tr><th>When</th><th>Used for</th><th>Model</th><th class="n">Tokens in / out</th><th class="n">Cost</th></tr></thead><tbody>'+s.recent.map(function(r){return '<tr><td>'+esc(fmtDate(r.at))+'</td><td>'+esc(r.purpose)+'</td><td>'+esc(r.model||'')+'</td><td class="n">'+num(r.input_tokens)+' / '+num(r.output_tokens)+'</td><td class="n">'+money(r.usd)+'</td></tr>'}).join('')+'</tbody></table></details>';
  return h}
+var SETLAB={monthly_budget_usd:'Monthly AI budget (US dollars)',summary_model:'Model for summaries, glossary terms and quote review',
+ stance_model:'Model for position groups',flags_per_visitor:'Flags one visitor can send a day',flags_per_day:'Flags this site accepts a day'};
+var SETNOTE={monthly_budget_usd:'When it’s reached, the jobs stop making AI calls until next month. Applies from the next job.',
+ summary_model:'Applies from the next job. Use a current Claude model name.',
+ stance_model:'Changing it regroups every topic whose groups nobody has reviewed or edited, at the next nightly job (within the budget).',
+ flags_per_visitor:'Applies to this site within a minute.',flags_per_day:'Applies to this site within a minute.'};
+function admSetField(x,kind){var t=x.key==='monthly_budget_usd'?'number" step="0.01" min="0" max="200':kind==='site'?'number" step="1" min="'+x.min+'" max="'+x.max:'text';
+ return '<label>'+esc(SETLAB[x.key]||x.key)+'<input type="'+t+'" name="'+kind+':'+esc(x.key)+'" value="'+esc(x.value)+'" required></label>'+
+  '<p class="cd" style="margin:-2px 0 6px">'+esc(SETNOTE[x.key]||'')+(x.default!==undefined&&String(x.default)!==String(x.value)?' Default: '+esc(x.default)+'.':'')+(x.updated_by?' Last changed by '+esc(x.updated_by)+(x.updated_at?', '+esc(fmtDate(x.updated_at)):'')+'.':'')+'</p>'}
+function admSettings(){var s=ADM.set;if(!s)return '<p class="note">Loading…</p>';
+ var h='<div class="sgcard"><form data-settings><label style="max-width:120px">Your initials<input id="adm-ini" type="text" maxlength="4" value="'+esc(getInitials())+'"></label>';
+ h+='<h3 style="margin:10px 0 4px">AI (shared by staging and production)</h3>'+(s.jobs_error?'<p class="rvmsg">'+esc(s.jobs_error)+'</p>':s.jobs.map(function(x){return admSetField(x,'jobs')}).join(''));
+ h+='<h3 style="margin:14px 0 4px">Flags (this site only)</h3>'+s.site.map(function(x){return admSetField(x,'site')}).join('');
+ return h+'<div class="sgrow"><button class="rvbtn" type="submit">Save settings</button></div></form></div>'}
 var SGLAB={ai_unreviewed:'AI, not reviewed',ai_verified:'AI, checked by a person',human:'Written by a person'};
 function sgForm(g,isNew){var lab=g.label||'human';
  return '<form data-sg="'+(isNew?'new':g.id)+'"><label>Position (short and neutral, no party names)<input type="text" name="title" maxlength="120" required value="'+esc(g.title||'')+'"></label>'+
@@ -2201,10 +2214,10 @@ function admGroups(){var s=ADM.st;if(!s)return '<p class="note">Loading…</p>';
 function renderAdmin(){var el=document.getElementById('adminbody');if(!el)return;
  if(!window.PVAWS||!PVAWS.hasAdmin()){el.innerHTML='<div class="empty">The admin page works on the live site only.</div>';return}
  if(!ADMIN){el.innerHTML='<div class="empty">Admins only. <button class="rvlink" data-go2="review">Sign in on the Review page</button> with an admin account.</div>';return}
- var tabs=[['visitors','Visitors'],['spend','AI spending'],['groups','Position groups']];
+ var tabs=[['visitors','Visitors'],['spend','AI spending'],['groups','Position groups'],['settings','Settings']];
  var h='<div class="admtabs">'+tabs.map(function(t){return '<button data-admtab="'+t[0]+'" aria-pressed="'+(ADM.tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
  h+='<p class="rvmsg" id="adm-msg" role="status"'+(ADM.msg?'':' hidden')+'>'+esc(ADM.msg)+'</p>';
- h+=ADM.tab==='visitors'?admVisitors():ADM.tab==='spend'?admSpend():admGroups();
+ h+=ADM.tab==='visitors'?admVisitors():ADM.tab==='spend'?admSpend():ADM.tab==='settings'?admSettings():admGroups();
  el.innerHTML=h}
 function sgVals(f){var v=function(n){var e=f.querySelector('[name='+n+']');return e?(e.type==='checkbox'?e.checked:e.value):''};
  return {title:v('title'),description:v('description'),subtopic:v('subtopic'),sort:Number(v('sort'))||0,label:v('label'),hidden:v('hidden')}}
@@ -2226,7 +2239,12 @@ document.addEventListener('click',async function(ev){var b=ev.target.closest('[d
   await admWrite('/stances/member',{group_id:Number(gid),person_id:sel.value,entry_ids:ids})}});
 /* Deleting asks for a second click instead of a browser dialog. */
 function confirmDel(b){if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Click again to delete';setTimeout(function(){if(b.isConnected){delete b.dataset.sure;b.textContent='Delete group'}},4000);return false}
-document.addEventListener('submit',async function(ev){var f=ev.target.closest&&ev.target.closest('form[data-sg]');if(!f)return;ev.preventDefault();
+document.addEventListener('submit',async function(ev){var sf=ev.target.closest&&ev.target.closest('form[data-settings]');if(sf){ev.preventDefault();
+  var body={jobs:{},site:{}},old={};(ADM.set.jobs||[]).concat(ADM.set.site||[]).forEach(function(x){old[x.key]=String(x.value)});
+  [].forEach.call(sf.querySelectorAll('input[name*=":"]'),function(i){var p=i.name.split(':');if(String(i.value).trim()!==old[p[1]])body[p[0]][p[1]]=i.value.trim()});
+  if(!Object.keys(body.jobs).length&&!Object.keys(body.site).length){admMsg('Nothing changed.');return}
+  if(!Object.keys(body.jobs).length)delete body.jobs;await admWrite('/settings',body);return}
+ var f=ev.target.closest&&ev.target.closest('form[data-sg]');if(!f)return;ev.preventDefault();
  var g=sgVals(f),id=f.dataset.sg;if(id==='new')g.topic_key=ADM.topic;else g.id=Number(id);
  await admWrite('/stances/save',{group:g})});
 document.addEventListener('change',async function(ev){var t=ev.target;

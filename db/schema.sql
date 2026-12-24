@@ -173,6 +173,13 @@ create table if not exists ai_spend (
 create or replace view ai_spend_this_month as
   select coalesce(sum(usd),0)::numeric(10,2) as usd from ai_spend where at >= date_trunc('month', now());
 
+create table if not exists settings (      -- changed on the Admin page (pipeline/politiviews/settings.py)
+  key        text primary key,
+  value      jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by text
+);
+
 create table if not exists runs (
   id          bigserial primary key,
   started_at  timestamptz not null default now(),
