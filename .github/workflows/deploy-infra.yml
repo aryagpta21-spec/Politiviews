@@ -1,6 +1,7 @@
 name: Deploy infrastructure
 
-# Runs `cdk deploy --all` when AWS code changes on main, then redeploys both sites so they pick up any new settings.
+# Runs `cdk deploy --all` when AWS code changes on main. It skips the deploy when `cdk diff` finds nothing to change,
+# and redeploys the two sites only when a site stack changed (so the pages pick up any new settings).
 # The same as running `npx aws-cdk@2 deploy --all` in CloudShell. Pull requests get the build checked by the
 # Tests workflow (cdk synth); merging is the approval. You can also run it by hand from the Actions tab.
 on:
@@ -11,7 +12,12 @@ on:
       - "!infra/README.md"
       - "!infra/*.sh"
       - "!infra/jobs/**"          # the jobs download main when they start; nothing to deploy
-      - "pipeline/politiviews/**" # bundled into the read API
+      # The pipeline modules bundled into the read API and admin functions (infra/politiviews_infra/api.py)
+      - "pipeline/politiviews/__init__.py"
+      - "pipeline/politiviews/store.py"
+      - "pipeline/politiviews/export_site.py"
+      - "pipeline/politiviews/settings.py"
+      - "pipeline/politiviews/stances.py"
       - ".github/workflows/deploy-infra.yml"
   workflow_dispatch:
     inputs:
@@ -32,6 +38,8 @@ concurrency:
 jobs:
   cdk:
     runs-on: ubuntu-latest
+    outputs:
+      sites: ${{ steps.diff.outputs.sites }}
     timeout-minutes: 60
     environment: infrastructure
     steps:
@@ -66,10 +74,20 @@ jobs:
           aws-region: us-east-1
 
       - name: What will change
+        id: diff
         working-directory: infra
         run: |
           set -o pipefail
           npx --yes aws-cdk@2 diff --all --no-color 2>&1 | tee "$RUNNER_TEMP/diff.txt"
+          # Which stacks have differences (each stack's section starts with "Stack <name>").
+          changed=$(awk '/^Stack /{s=$2} /^\[[-+~]\]|^Resources|^Parameters|^Outputs|^IAM Statement|^Security Group/{if(s)print s}' \
+                    "$RUNNER_TEMP/diff.txt" | sort -u | tr '\n' ' ')
+          # Safety net: if CDK counts differences that the line above didn't recognize, deploy everything anyway.
+          n=$(grep -o 'Number of stacks with differences: [0-9]*' "$RUNNER_TEMP/diff.txt" | grep -o '[0-9]*$' || true)
+          if [ -z "$changed" ] && [ "${n:-1}" != "0" ]; then changed="(unrecognized: deploying all) PolitiViews-Staging"; fi
+          echo "changed=${changed}" >> "$GITHUB_OUTPUT"
+          case "$changed" in *Staging*|*Production*) echo "sites=true" >> "$GITHUB_OUTPUT" ;; *) echo "sites=false" >> "$GITHUB_OUTPUT" ;; esac
+          echo "Stacks with changes: ${changed:-none}"
           {
             echo "## What changed in AWS"
             echo '```'
@@ -96,11 +114,14 @@ jobs:
           fi
 
       - name: Deploy
+        if: steps.diff.outputs.changed != ''
         working-directory: infra
         run: npx --yes aws-cdk@2 deploy --all --require-approval never --ci --no-color --progress events
 
   staging-site:
+    # Only when a site stack changed (its settings may be new); site/ changes deploy through Deploy site to AWS.
     needs: cdk
+    if: needs.cdk.outputs.sites == 'true'
     uses: ./.github/workflows/deploy-site.yml
     with:
       target: staging
