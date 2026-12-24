@@ -1,7 +1,7 @@
 """PolitiViews admin: the database side (AI spending and position groups).
 
 Runs in the data stack's private subnets and logs in to Aurora as `pv_admin` with IAM. That login can read every
-table but change only stance_groups and stance_members (see infra/jobs/run.py). Nobody calls it directly: the admin
+table but change only stance_groups, stance_members and settings (see infra/jobs/run.py). Nobody calls it directly: the admin
 function (infra/edit/edit_handlers.py, admin_handler) invokes it with {"op": ..., ...} after checking that the
 caller is an admin.
 
@@ -9,7 +9,6 @@ Staging and production share one database, so a position-group change made on ei
 """
 import decimal
 import json
-import os
 
 from handler import _connect
 
@@ -43,8 +42,9 @@ def spend(cur, _):
     by_month = cur.fetchall()
     cur.execute("select at, purpose, model, input_tokens, output_tokens, usd from ai_spend order by at desc limit 25")
     recent = cur.fetchall()
+    from politiviews import settings
     return {"month_usd": month["usd"], "month_calls": month["calls"],
-            "budget_usd": float(os.environ.get("PV_MONTHLY_BUDGET", "10")),
+            "budget_usd": settings.load(cur.connection)["monthly_budget_usd"],
             "by_purpose": by_purpose, "by_day": by_day, "by_month": by_month, "recent": recent}
 
 
@@ -145,9 +145,23 @@ def remove_member(cur, ev):
     return {"ok": True}
 
 
-OPS = {"spend": spend, "stances": stances, "entries": entries, "save_group": save_group, "delete_group": delete_group,
+def get_settings(cur, _):
+    from politiviews import settings
+    return {"settings": settings.details(cur.connection)}
+
+
+def save_settings(cur, ev):
+    from politiviews import settings
+    try:
+        clean = settings.save(cur, ev.get("values") or {}, str(ev.get("reviewer") or "admin")[:40])
+    except ValueError as e:
+        raise Bad(str(e))
+    return {"saved": clean}
+
+
+OPS = {"settings": get_settings, "save_settings": save_settings, "spend": spend, "stances": stances, "entries": entries, "save_group": save_group, "delete_group": delete_group,
        "set_member": set_member, "remove_member": remove_member}
-WRITES = {"save_group", "delete_group", "set_member", "remove_member"}
+WRITES = {"save_settings", "save_group", "delete_group", "set_member", "remove_member"}
 
 
 def handler(event, context=None):

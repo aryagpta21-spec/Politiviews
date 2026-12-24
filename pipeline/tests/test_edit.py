@@ -30,6 +30,7 @@ def eh(monkeypatch):
         monkeypatch.delenv("PV_DISTRIBUTION_ID", raising=False)
         import edit_handlers
         edit_handlers._ddb = edit_handlers._s3 = edit_handlers._cf = None
+        edit_handlers._site_cache["value"] = None
         monkeypatch.setattr(edit_handlers, "FLAGS_PER_IDENTITY", 3)
         monkeypatch.setattr(edit_handlers, "FLAGS_PER_DAY", 5)
         yield edit_handlers
@@ -144,3 +145,29 @@ def test_admin_routes(eh, monkeypatch):
     audit = json.loads(eh.editor_handler(ev("GET", "/audit", who="ed"))["body"])["audit"]
     assert [a["action"] for a in audit][:2] == ["stance group: set member", "stance group: save group"]
     assert eh.admin_handler(ev("POST", "/nope", {}, "a"))["statusCode"] == 404
+
+
+def test_site_settings_change_the_flag_limits(eh, monkeypatch):
+    saved = []
+    monkeypatch.setattr(eh, "_db", lambda op, **kw: saved.append((op, kw)) or
+                        {"ok": True, "result": {"settings": [{"key": "monthly_budget_usd", "value": 10.0}]}})
+    r = eh.admin_handler(ev("POST", "/settings", {"initials": "ab", "site": {"flags_per_visitor": 0}}, "a"))
+    assert r["statusCode"] == 400                                        # below the minimum
+    r = eh.admin_handler(ev("POST", "/settings", {"initials": "ab", "site": {"flags_per_visitor": 1},
+                                                  "jobs": {"monthly_budget_usd": 15}}, "a"))
+    assert r["statusCode"] == 200 and saved[-1] == ("save_settings", {"values": {"monthly_budget_usd": 15}, "reviewer": "AB"})
+    got = json.loads(eh.admin_handler(ev("GET", "/settings", who="a"))["body"])
+    assert {s["key"]: s["value"] for s in got["site"]}["flags_per_visitor"] == 1 and got["site"][0]["updated_by"] == "AB"
+    eh._site_cache["value"] = None
+    assert eh.flag_handler(ev("POST", "/flag", FLAG))["statusCode"] == 201
+    assert eh.flag_handler(ev("POST", "/flag", FLAG))["statusCode"] == 429   # the new limit of 1 applies
+
+
+def test_job_settings_validation():
+    from politiviews import settings
+    assert settings.validate("monthly_budget_usd", "12.5") == 12.5
+    assert settings.validate("summary_model", " claude-haiku-5-5 ") == "claude-haiku-5-5"
+    for k, v in (("monthly_budget_usd", "-1"), ("monthly_budget_usd", "lots"), ("monthly_budget_usd", 500),
+                 ("stance_model", "gpt-9"), ("stance_model", "claude-x; drop table"), ("nope", 1)):
+        with pytest.raises(ValueError):
+            settings.validate(k, v)

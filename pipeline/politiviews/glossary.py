@@ -147,8 +147,9 @@ def update(con, budget, log=print):
 
 
 def main():
+    from . import settings
     con = store.connect()
-    print(update(con, float(os.environ.get("PV_MONTHLY_BUDGET", "10"))))
+    print(update(con, settings.apply(con)["monthly_budget_usd"]))
 
 
 if __name__ == "__main__":
