@@ -90,8 +90,8 @@ def make_refs(people_entries):
     return refs, "\n".join(lines)
 
 
-def input_hash(text, model=MODEL):
-    return hashlib.sha256((model + "\n" + PROMPT + "\n" + text).encode()).hexdigest()
+def input_hash(text, model=None):
+    return hashlib.sha256(((model or MODEL) + "\n" + PROMPT + "\n" + text).encode()).hexdigest()
 
 
 def parse_reply(text):
@@ -294,10 +294,13 @@ def main():
     ap.add_argument("--topics", default="", help="comma-separated topic keys (default: all active topics)")
     ap.add_argument("--force", action="store_true", help="rebuild even if unchanged or already reviewed")
     ap.add_argument("--dry-run", action="store_true", help="show what would be sent; no AI call, nothing saved")
-    ap.add_argument("--budget", type=float, default=float(os.environ.get("PV_MONTHLY_BUDGET", "10")))
+    ap.add_argument("--budget", type=float, default=None, help="default: the monthly budget setting")
     a = ap.parse_args()
+    from . import settings
     topics = [t for t in a.topics.split(",") if t] or None
-    update(store.connect(), a.budget, topics, a.force, a.dry_run)
+    con = store.connect()
+    s = settings.apply(con)
+    update(con, a.budget if a.budget is not None else s["monthly_budget_usd"], topics, a.force, a.dry_run)
 
 
 if __name__ == "__main__":

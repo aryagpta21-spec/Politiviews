@@ -370,9 +370,9 @@ def main():
     ap.add_argument("--no-ai", action="store_true")
     a = ap.parse_args()
     people = [p for p in a.people.split(",") if p in SAID_SOURCES]
-    budget = float(os.environ.get("PV_MONTHLY_BUDGET", "10"))
-    from . import store
+    from . import settings, store
     con = store.connect()
+    budget = settings.apply(con)["monthly_budget_usd"]       # Admin page > Settings
     left = budget - store.spent_this_month(con)
     result, spent = run(people, a.per_topic, not a.no_ai, left)
     if spent:

@@ -83,8 +83,14 @@ end $$;
 """
 
 
-# The admin page may change position groups, and nothing else.
-ADMIN_TABLES = ("stance_groups", "stance_members")
+# The admin page may change position groups and settings, and nothing else.
+ADMIN_TABLES = ("stance_groups", "stance_members", "settings")
+SETTINGS_TABLE = """create table if not exists settings (
+  key        text primary key,
+  value      jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by text
+)"""      # the same as politiviews.settings.TABLE; created here so the admin page works before the next nightly run
 ADMIN_WRITES = """grant insert, update, delete on {tables} to {u};
 grant usage on all sequences in schema public to {u};
 do $$ declare t text; begin
@@ -104,13 +110,14 @@ def ensure_api_user(url):
     admin = os.environ.get("PV_ADMIN_DB_USER", "pv_admin")
     with connect(url) as con:
         db = con.execute("select current_database()").fetchone()[0]
+        con.execute(SETTINGS_TABLE)
         for u in (user, admin):
             con.execute(API_GRANTS.format(u=u, db=f'"{db}"'))
             con.execute(API_POLICIES.replace("{u}", u))
         if con.execute("select to_regclass('public.stance_groups') is not null").fetchone()[0]:
             con.execute(ADMIN_WRITES.format(u=admin, tables=", ".join(ADMIN_TABLES),
                                             names=", ".join(f"'{t}'" for t in ADMIN_TABLES)))
-    log(f"read API login '{user}' can read every table; admin login '{admin}' can also change position groups")
+    log(f"read API login '{user}' can read every table; admin login '{admin}' can also change position groups and settings")
 
 
 def env_for_pipeline(url):

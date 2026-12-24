@@ -35,8 +35,11 @@ from botocore.exceptions import ClientError
 
 REASONS = ("Quote is wrong or not theirs", "Missing or misleading context", "Wrong date or source", "Wrong status",
            "Seems one-sided", "Something else")
-FLAGS_PER_IDENTITY = int(os.environ.get("PV_FLAGS_PER_IDENTITY", "20"))
-FLAGS_PER_DAY = int(os.environ.get("PV_FLAGS_PER_DAY", "500"))
+FLAGS_PER_IDENTITY = int(os.environ.get("PV_FLAGS_PER_IDENTITY", "20"))   # defaults; the Admin page's Settings
+FLAGS_PER_DAY = int(os.environ.get("PV_FLAGS_PER_DAY", "500"))            # tab overrides them for this site
+SITE_SETTINGS = {"flags_per_visitor": (1, 200, "Flags one visitor can send a day"),
+                 "flags_per_day": (10, 10000, "Flags the whole site accepts a day")}
+_site_cache = {"at": 0.0, "value": None}
 PHOTO_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 PHOTO_MAX = 5 * 1024 * 1024
 ENTRY_KEY = re.compile(r"^(e\d{1,12}|[a-z0-9_-]{1,40}\|[a-z0-9_-]{1,40}\|[sd]\d{1,4})$")
@@ -141,6 +144,20 @@ def _count(day, who, limit):
         raise
 
 
+def site_settings(fresh=False):
+    """This site's flag limits: the Settings item in the table over the defaults. Cached for a minute."""
+    if not fresh and _site_cache["value"] is not None and time.time() - _site_cache["at"] < 60:
+        return _site_cache["value"]
+    v = {"flags_per_visitor": FLAGS_PER_IDENTITY, "flags_per_day": FLAGS_PER_DAY}
+    item = table().get_item(Key={"pk": "SETTINGS", "sk": "site"}).get("Item") or {}
+    for k, (lo, hi, _) in SITE_SETTINGS.items():
+        if k in item:
+            v[k] = max(lo, min(hi, int(item[k])))
+    meta = {"updated_at": item.get("updated_at"), "updated_by": item.get("updated_by")}
+    _site_cache.update(at=time.time(), value=(v, meta))
+    return v, meta
+
+
 def flag_handler(event, context=None):
     method, path = method_path(event)
     if method != "POST" or path.rstrip("/") != "/flag":
@@ -154,9 +171,10 @@ def flag_handler(event, context=None):
     if not ENTRY_KEY.match(entry) or reason not in REASONS or not re.match(r"^https?://", source):
         return bad("The flag is missing something.")
     who, day = identity(event), dt.date.today().isoformat()
-    if not _count(day, who, FLAGS_PER_IDENTITY):
+    limits, _ = site_settings()
+    if not _count(day, who, limits["flags_per_visitor"]):
         return bad("You've sent a lot of flags today. Please try again tomorrow.", 429)
-    if not _count(day, "ALL", FLAGS_PER_DAY):
+    if not _count(day, "ALL", limits["flags_per_day"]):
         return bad("We've had a lot of flags today. Please try again tomorrow.", 429)
     at = now()
     table().put_item(Item={
@@ -376,6 +394,44 @@ def admin_handler(event, context=None):
                 r = have.get(d, {})
                 out.append({"day": d, "views": int(r.get("views", 0)), "visitors": int(r.get("visitors", 0))})
             return reply(200, {"days": out})
+        if method == "GET" and path == "/settings":
+            r = _db("settings")
+            limits, meta = site_settings(fresh=True)
+            site = [{"key": k, "value": limits[k], "min": lo, "max": hi, "description": d, **meta}
+                    for k, (lo, hi, d) in SITE_SETTINGS.items()]
+            return reply(200, {"jobs": r["result"]["settings"] if r.get("ok") else [], "site": site,
+                               "jobs_error": None if r.get("ok") else r.get("error")})
+        if method == "POST" and path == "/settings":
+            b = body_of(event)
+            ini = _initials(b)
+            site = b.get("site") or {}
+            clean = {}
+            for k, v in site.items():
+                if k not in SITE_SETTINGS:
+                    return bad(f"Unknown setting: {k}")
+                lo, hi, d = SITE_SETTINGS[k]
+                try:
+                    n = int(v)
+                except (TypeError, ValueError):
+                    return bad(f"{d}: enter a whole number.")
+                if not lo <= n <= hi:
+                    return bad(f"{d}: choose between {lo} and {hi}.")
+                clean[k] = n
+            if b.get("jobs"):
+                r = _db("save_settings", values=b["jobs"], reviewer=ini)
+                if not r.get("ok"):
+                    return bad(r.get("error", "failed"))
+            if clean:
+                names = {f"#{k}": k for k in clean}
+                vals = {f":{k}": v for k, v in clean.items()}
+                table().update_item(
+                    Key={"pk": "SETTINGS", "sk": "site"},
+                    UpdateExpression="SET " + ", ".join(f"#{k} = :{k}" for k in clean) + ", updated_at = :at, updated_by = :by",
+                    ExpressionAttributeNames=names, ExpressionAttributeValues={**vals, ":at": now(), ":by": ini})
+                _site_cache["value"] = None
+            _audit(event, "change settings", "settings", ini,
+                   {"detail": json.dumps({"jobs": b.get("jobs") or {}, "site": clean}, default=str)[:1500]})
+            return reply(200, {"ok": True})
         db_reads = {"/spend": ("spend", {}), "/stances": ("stances", {"topic": q.get("topic")}),
                     "/entries": ("entries", {"topic": q.get("topic"), "person": q.get("person")})}
         if method == "GET" and path in db_reads:

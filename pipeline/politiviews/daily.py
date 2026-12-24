@@ -7,7 +7,7 @@ Bill data: --download fetches only the GovInfo files that changed since the last
 content changed since the last run are scanned (see bulkcache.py). --full-scan rescans every bill.
 
 Environment: DATABASE_URL (required), ANTHROPIC_API_KEY (for summaries, position groups and glossary definitions),
-PV_MONTHLY_BUDGET (USD, default 10). Only people with people.active = true are collected. Everything is safe to rerun:
+PV_MONTHLY_BUDGET (USD, default 10; the Admin page's Settings tab overrides it). Only people with people.active = true are collected. Everything is safe to rerun:
 records already stored are skipped, position groups are rebuilt only for topics whose entries changed, and glossary
 terms are defined once.
 """
@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import actions as A
 from . import bulkcache
+from . import settings
 from . import glossary
 from . import stances
 from . import store
@@ -120,7 +121,7 @@ def main():
     configure_actions(people)
     if a.download or not any(Path(a.bulk).glob("BILLSTATUS-*.zip")):
         A.download_bulk(a.bulk)
-    budget = float(os.environ.get("PV_MONTHLY_BUDGET", "10"))
+    budget = settings.apply(con)["monthly_budget_usd"]       # Admin page > Settings
     stats = {"new_actions": collect_actions(con, a.bulk, full=a.full_scan)}
     stats["new_summaries"] = 0 if a.no_ai else summarize_new(con, a.bulk, budget)
     stats["position_topics_rebuilt"] = 0 if a.no_ai else stances.update(con, budget)
