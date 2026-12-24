@@ -5,18 +5,46 @@ source. Live at https://politiviews.org (staging: https://staging.politiviews.or
 
 ## How it fits together
 
-```
-                 visitors                                          editors (invite-only)
-                    │                                                     │ sign in (Cognito)
-                    ▼                                                     ▼
-   CloudFront ── /            page (S3)                    flags / editor function URLs (IAM-signed)
-     (cache)  ── /api/people, /api/person/{id}  ──▶ read API Lambda ──▶ Aurora (pv_api, read-only)
-              ── /api/site    photos, approvals ──▶ Lambda ──▶ DynamoDB ◀── flags and editor tools
-              ── /media/*     photos (S3)
+```mermaid
+flowchart TB
+    V([Visitors]) --> CF
+    E([Editors and admins]) -- sign in --> COG[Cognito]
+    COG -- short-lived AWS credentials --> FN
 
-   Fargate jobs ── nightly 10:17 UTC: bills, votes, orders, summaries, positions, glossary ──▶ Aurora
-     (EventBridge) ── Mondays 09:41 UTC: "Said" quotes ──▶ Aurora
-                    then clear the CloudFront caches if anything changed; email on failure (SNS)
+    subgraph CF["CloudFront: cached, so visitors never wait for the database"]
+        direction LR
+        P["/ (the page)"]
+        A["/api/people<br>/api/person/id"]
+        S["/api/site<br>photos, approvals"]
+        H["/api/hit<br>visitor count"]
+        M["/media<br>photos"]
+    end
+
+    subgraph FN["Function URLs, AWS-signed"]
+        direction LR
+        FL["Flags<br>(any visitor)"]
+        ED["Editor tools"]
+        AD["Admin page"]
+    end
+
+    subgraph JOBS["Fargate jobs, on a schedule"]
+        direction LR
+        D["Nightly: bills, votes, orders,<br>summaries, positions, glossary"]
+        W["Mondays: Said quotes"]
+    end
+
+    P --> S3[("S3")]
+    M --> S3
+    A --> RAPI["Read API"] --> DB[("Aurora PostgreSQL")]
+    S --> DDB[("DynamoDB")]
+    H --> DDB
+    FL --> DDB
+    ED --> DDB
+    AD --> DDB
+    AD --> ADB["Admin DB access"] --> DB
+    JOBS --> DB
+    JOBS -. clear caches .-> CF
+    JOBS -. on failure .-> SNS["Email alert"]
 ```
 
 - **The page** is `site/template.html`, deployed to S3 behind CloudFront. Browsers load the data from the read
