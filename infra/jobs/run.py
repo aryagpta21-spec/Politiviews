@@ -270,6 +270,7 @@ def main():
         before = site_fingerprint(url)
         if job == "daily":
             run_pipeline(["politiviews.seed"], url)     # db/seed.json changes merged since last night
+            run_pipeline(["politiviews.import_extras"], url)    # db/extras: imported once, then skipped
             cached = cache_get()
             try:
                 run_pipeline(["politiviews.daily", "--download", *sys.argv[2:]], url)

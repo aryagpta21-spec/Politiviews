@@ -6,6 +6,7 @@ an update changed anything visitors would see.
   python -m politiviews.export_site --fingerprint
 """
 import json
+import re
 
 from . import store
 
@@ -19,9 +20,21 @@ NONE_SAID = "No statement on this topic found in the sources collected so far."
 NONE_DID = "No official action on this topic found in the records collected so far."
 
 
+def clean_quote(text):
+    """Drop applause and laughter notes and a leading 'MR. NAME.' speaker label from a transcript excerpt."""
+    t = re.sub(r"\s*[—-]*\s*\((?:Applause|applause|Laughter|laughter)\.?\)\s*[—-]*\s*", " ", str(text))
+    t = re.sub(r"^(?:Mr|Ms|Mrs)\. [A-Z][A-Z' -]+\. ", "", t)
+    return re.sub(r"\s{2,}", " ", t).strip()
+
+
+def not_a_quote(text):
+    """Titles of documents ('Text of a letter...', 'Fact sheet: ...') that were collected as quotes by mistake."""
+    return bool(re.match(r"^(Text of an? |Fact sheet:)", text or ""))
+
+
 def said_item(r):
-    x = {"id": r["id"], "tags": r["subtopics"], "ctx": r["context"], "text": r["text"], "date": r["date_text"],
-         "url": r["url"]}
+    x = {"id": r["id"], "tags": r["subtopics"], "ctx": r["context"], "text": clean_quote(r["text"]),
+         "date": r["date_text"], "url": r["url"]}
     for k in ("where", "src", "link"):
         if r["extra"].get(k):
             x[k] = r["extra"][k]
@@ -84,6 +97,8 @@ def build(con):
         C.append({"id": p["id"], "name": p["name"], "party": p["party"], "c": c, "ct": ct, "al": p["aliases"]})
         DATA[p["id"]] = {"bio": p["bio"] or "", "topics": {}}
     for r in rows:
+        if r["side"] == "said" and not_a_quote(r["text"]):
+            continue
         tp = DATA[r["person_id"]]["topics"].setdefault(r["topic_key"], {"said": [], "did": []})
         tp[r["side"]].append(r)
     for (pid, t), q in pos.items():
