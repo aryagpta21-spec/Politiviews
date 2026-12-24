@@ -5,9 +5,8 @@ Routes (GET or HEAD):
   /api/person/{id}     one person's record: summaries, Said and Done entries per topic
   /api/health          answers without touching the database (not cached)
 
-The data comes from the same code that builds the page during the nightly update (politiviews.export_site), so
-the API and the built page always agree. CloudFront keeps each answer until the nightly deploy clears its cache,
-so the database is only asked once per answer per update.
+The data comes from politiviews.export_site.build(). CloudFront keeps each answer until a job or a deploy clears
+its cache, so the database is only asked once per answer per update.
 
 It logs in to Aurora as a read-only user with an IAM token (PV_DB_HOST, PV_DB_PORT, PV_DB_NAME, PV_DB_USER): no
 password is stored anywhere, and making the token needs no network call, so the function can live in a private

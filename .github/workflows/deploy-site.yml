@@ -1,13 +1,13 @@
 name: Deploy site to AWS
 
 # Where each run goes:
-#   push to any branch except main (site changes)  -> staging     page = site/template.html as it is on the branch
-#   push to main (site changes), or the nightly run -> production  page rebuilt from the database
-#   Actions tab > Run workflow                      -> you choose
-# Until infra/README.md is done for an environment, runs finish without deploying anything.
+#   push to a branch other than main that changes site/  -> staging     (the pull request gets a comment with results)
+#   push to main that changes site/                      -> production
+#   Deploy infrastructure workflow (after an AWS change) -> staging, then production
+#   Actions tab > Run workflow                           -> you choose
 #
-# The page loads its data from /api/* (a Lambda behind CloudFront) when that API answers. If it doesn't (not set up
-# yet, or the database is unreachable), the deploy keeps the data inside the page instead, and says so.
+# The page is site/template.html minus its built-in data snapshot; browsers load the data from the site's read API
+# (/api/*), and flags and editor tools are switched on with the settings from the site stack.
 
 on:
   push:
@@ -63,32 +63,15 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.ready.outputs.ok == 'true'
 
-      - uses: actions/setup-python@v5
-        if: steps.ready.outputs.ok == 'true' && env.TARGET == 'production' && vars.PV_JOBS_ON_AWS != 'true'
-        with:
-          python-version: "3.12"
-
       - name: Build the page
         if: steps.ready.outputs.ok == 'true'
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PV_JOBS_ON_AWS: ${{ vars.PV_JOBS_ON_AWS }}
         run: |
+          # The page is site/template.html without its built-in data snapshot: visitors' browsers load the data
+          # from this site's read API (/api/*), which serves what's in Aurora.
           mkdir -p public
-          # With the jobs on AWS the data lives in Aurora, which GitHub can't reach: the page shell comes from the
-          # template and the data from the read API (the template's own data is only the fallback).
-          if [ "$TARGET" = "production" ] && [ "$PV_JOBS_ON_AWS" != "true" ]; then
-            if [ -z "$DATABASE_URL" ]; then echo "::error::DATABASE_URL secret is missing"; exit 1; fi
-            pip install -q -r requirements.txt
-            (cd pipeline && python -m politiviews.export_site)
-            cp site/site-data.json public/
-          else
-            cp site/template.html site/index.html
-          fi
-          cp site/index.html site/said-more.js site/stances-more.js site/capitol-aoc.jpg site/pv-aws.js public/
+          (cd pipeline && python3 -m politiviews.api_page ../site/template.html ../public/index.html)
+          cp site/said-more.js site/stances-more.js site/capitol-aoc.jpg site/pv-aws.js public/
           grep -q '<title>PolitiViews</title>' public/index.html || { echo "::error::Built page has no PolitiViews title"; exit 1; }
-          # The same page without its data, which loads it from /api/* instead (used if the API answers; see below).
-          (cd pipeline && python3 -m politiviews.api_page ../public/index.html "$RUNNER_TEMP/api-page.html")
           ls -la public
 
       - uses: aws-actions/configure-aws-credentials@v4
@@ -98,26 +81,23 @@ jobs:
           role-session-name: politiviews-${{ github.run_id }}
           aws-region: us-east-1
 
-      - name: Use the API page if the API answers
-        id: mode
+      - name: Check the read API answers
         if: steps.ready.outputs.ok == 'true'
         run: |
+          # The page has no data of its own, so don't replace the live page if the API isn't answering.
           url="${SITE_URL%/}"
-          if curl -sf --max-time 90 "$url/api/people" -o "$RUNNER_TEMP/people.json" \
-             && jq -e '.people | length > 0' "$RUNNER_TEMP/people.json" > /dev/null 2>&1; then
-            cp "$RUNNER_TEMP/api-page.html" public/index.html
-            echo "mode=api" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::The read API at $url/api/people didn't answer with data, so this deploy keeps the data inside the page. See infra/README.md, 'The read API'."
-            echo "mode=embedded" >> "$GITHUB_OUTPUT"
+          if ! curl -sf --max-time 90 "$url/api/people" -o "$RUNNER_TEMP/people.json" \
+             || ! jq -e '.people | length > 0' "$RUNNER_TEMP/people.json" > /dev/null 2>&1; then
+            echo "::error::The read API at $url/api/people didn't answer with data, so nothing was deployed (the live page is unchanged). See infra/README.md, 'Troubleshooting'."
+            exit 1
           fi
 
-      - name: Turn on flags and editor tools (phase 2)
+      - name: Turn on flags and editor tools
         id: edit
         if: steps.ready.outputs.ok == 'true'
         run: |
-          # The settings (IDs and addresses, no secrets) come from the site stack. Without them (stack not updated
-          # yet), the page works as before: flags offer "Copy flag" and the review tools stay off.
+          # The settings (IDs and addresses, no secrets) come from the site stack (infra/politiviews_infra/editing.py).
+          # Without them, flags offer "Copy flag" instead of sending, and the review tools stay off.
           if aws ssm get-parameter --name "/politiviews/sites/$TARGET/edit" --query Parameter.Value --output text \
                > "$RUNNER_TEMP/edit.json" 2> "$RUNNER_TEMP/edit.err" && [ -s "$RUNNER_TEMP/edit.json" ]; then
             (cd pipeline && python3 -m politiviews.api_page --edit "$RUNNER_TEMP/edit.json" ../public/index.html)
@@ -126,9 +106,9 @@ jobs:
             # Say why (the settings hold no secrets, and AWS's error names only the parameter).
             why=$(grep -o 'ParameterNotFound\|AccessDenied[A-Za-z]*\|not authorized[^.]*' "$RUNNER_TEMP/edit.err" | head -1)
             case "$why" in
-              ParameterNotFound) hint="the site stack hasn't been updated yet: run 'npx aws-cdk@2 deploy --all' in infra/, then deploy again" ;;
+              ParameterNotFound) hint="the site stack has no editing settings: run Actions > Deploy infrastructure, then deploy again" ;;
               "") hint="$(head -c 300 "$RUNNER_TEMP/edit.err")" ;;
-              *) hint="the deploy role can't read the settings ($why): run 'npx aws-cdk@2 deploy --all' in infra/, then deploy again" ;;
+              *) hint="the deploy role can't read the settings ($why): run Actions > Deploy infrastructure, then deploy again" ;;
             esac
             echo "::warning::Flags and editor tools are off for $TARGET: $hint"
             echo "edit=off" >> "$GITHUB_OUTPUT"
@@ -152,7 +132,7 @@ jobs:
 
       - name: Load every API answer once, so visitors get them from the cache
         id: warm
-        if: steps.ready.outputs.ok == 'true' && steps.mode.outputs.mode == 'api'
+        if: steps.ready.outputs.ok == 'true'
         run: |
           url="${SITE_URL%/}"
           start=$SECONDS
@@ -194,8 +174,7 @@ jobs:
             echo "- Compression: ${enc:-none}"
             echo "- Files:$files"
             echo "- Plain http redirects: $([ "$http" = "301" ] && echo yes || echo "no ($http)")"
-            if [ "${{ steps.mode.outputs.mode }}" = "api" ]; then echo "- Data: from the read API (${{ steps.warm.outputs.api }})"
-            else echo "- Data: built into the page (the read API didn't answer)"; fi
+            echo "- Data: from the read API (${{ steps.warm.outputs.api }})"
             if [ "${{ steps.edit.outputs.edit }}" = "on" ]; then echo "- Flags and editor tools: on"
             else echo "- Flags and editor tools: off (no editing settings yet)"; fi
             echo "- Commit: ${GITHUB_SHA::7}"

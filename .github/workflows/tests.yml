@@ -24,7 +24,7 @@ jobs:
       - name: Browser code parses
         run: node --check site/pv-aws.js
       - name: Shell scripts
-        run: shellcheck infra/run-job.sh infra/jobs/migrate.sh infra/add-editor.sh
+        run: shellcheck infra/run-job.sh infra/add-editor.sh
 
   cdk-synth:
     # Builds the AWS templates without touching AWS, so a broken infrastructure change fails here, not after merging.

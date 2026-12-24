@@ -1,4 +1,4 @@
-"""Phase 2: reader flags and editor tools for one copy of the site (staging and production each get their own).
+"""Readers' flags and editor tools for one copy of the site (staging and production each get their own).
 
 - DynamoDB table (pay per request; point-in-time recovery; production's is kept even if the stack is deleted).
 - Photos bucket, served by the site's CloudFront at /media/*. Editors upload with a short-lived presigned POST.
@@ -172,8 +172,8 @@ class Editing(Construct):
         self.config_param = ssm.StringParameter(
             self, "Config", parameter_name=f"{ssm_path}/{env_name}/edit",
             string_value=stack.to_json_string(config),
-            description="Phase 2 settings the deploy workflow puts in the page (no secrets)")
+            description="Editing settings the deploy workflow puts in the page (no secrets)")
         cdk.CfnOutput(stack, "EditorsUserPoolId", value=pool.user_pool_id,
-                      description="Add editors to this user pool (infra/README.md, phase 2)")
+                      description="Add editors to this user pool with infra/add-editor.sh")
         cdk.CfnOutput(stack, "EditTableName", value=self.table.table_name)
         return config

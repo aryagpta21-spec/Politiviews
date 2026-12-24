@@ -1,5 +1,9 @@
 """Load people, offices and topics into the database (safe to rerun), and turn people on or off.
 
+The nightly job runs this before each update, so a change to db/seed.json reaches the database once it's merged.
+A person's optional "active": true/false in seed.json switches collection on or off for them; without it, people
+keep their current setting (new people start on if they're in LAUNCH).
+
   python -m politiviews.seed                       # schema + seed data from db/seed.json
   python -m politiviews.seed --activate d,r,vance  # switch collection on for these people
   python -m politiviews.seed --deactivate l
@@ -58,13 +62,15 @@ def seed(con, data):
                 cur.execute("insert into topic_rules values (%s,'word',%s) on conflict do nothing", (t["key"], rule["words"]))
         for p in data["people"]:
             known = A.PEOPLE.get(p["id"], {})
+            wanted = p.get("active")                    # None: leave as it is
             cur.execute("""insert into people(id, name, party, bioguide, fr_slug, aliases, active)
                            values (%s,%s,%s,%s,%s,%s,%s)
                            on conflict (id) do update set name=excluded.name, party=excluded.party,
                              bioguide=coalesce(excluded.bioguide, people.bioguide),
-                             fr_slug=coalesce(excluded.fr_slug, people.fr_slug), aliases=excluded.aliases""",
+                             fr_slug=coalesce(excluded.fr_slug, people.fr_slug), aliases=excluded.aliases,
+                             active=coalesce(%s, people.active)""",
                         (p["id"], p["name"], p["party"], known.get("bioguide"), known.get("fr_slug"),
-                         p.get("al") or [], p["id"] in LAUNCH))
+                         p.get("al") or [], wanted if wanted is not None else p["id"] in LAUNCH, wanted))
             cur.execute("delete from offices where person_id=%s", (p["id"],))
             for s in data["offices"].get(p["id"], []):
                 o = parse_office(s)

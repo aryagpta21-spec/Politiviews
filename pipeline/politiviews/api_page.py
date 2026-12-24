@@ -84,7 +84,7 @@ EDIT_KEYS = ("region", "identityPoolId", "guestRoleArn", "userPoolId", "clientId
 
 
 def add_edit(html: str, cfg: dict) -> str:
-    """Turn on phase 2 (flags and editor tools on AWS): put the settings and pv-aws.js in the page's <head>.
+    """Turn on flags and editor tools: put the settings and pv-aws.js in the page's <head>.
     The settings are IDs and addresses only, no secrets (see infra/politiviews_infra/editing.py)."""
     if EDIT_MARK in html:
         raise ValueError("This page already has the editing settings.")

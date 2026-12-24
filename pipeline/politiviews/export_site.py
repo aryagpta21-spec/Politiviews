@@ -1,9 +1,11 @@
-"""Build the site's data from the database and write site/index.html (from site/template.html) and site/site-data.json.
+"""Build the site's data from the database: the people, their entries by topic, position groups and the glossary.
 
-  python -m politiviews.export_site
+The read API (infra/api/handler.py) serves exactly what build() returns. The jobs use fingerprint() to tell whether
+an update changed anything visitors would see.
+
+  python -m politiviews.export_site --fingerprint
 """
 import json
-from pathlib import Path
 
 from . import store
 
@@ -126,21 +128,6 @@ def stance_data(groups, where, data):
     return out
 
 
-def inject(template, C, DATA, STANCES=None, GLOSS=None):
-    page = open(template, encoding="utf-8").read().split("\n")
-    i = next(i for i, l in enumerate(page) if l.startswith("var C="))
-    j = next(i for i, l in enumerate(page) if l.startswith("var DATA="))
-    page[i] = "var C=" + json.dumps(C, ensure_ascii=False) + ";"
-    page[j] = "var DATA=" + json.dumps(DATA, ensure_ascii=False) + ";"
-    k = next((i for i, l in enumerate(page) if l.startswith("var STANCES=")), None)
-    if k is not None:                                   # templates from before the "By position" view have no line
-        page[k] = "var STANCES=" + json.dumps(STANCES or {}, ensure_ascii=False) + ";"
-    g = next((i for i, l in enumerate(page) if l.startswith("var GLOSS_AUTO=")), None)
-    if g is not None and GLOSS:                         # glossary terms; the page shows each only where it is used
-        page[g] = "var GLOSS_AUTO=" + json.dumps(GLOSS, ensure_ascii=False) + ";"
-    return "\n".join(page)
-
-
 def fingerprint(con):
     """A short hash of everything the read API serves. Equal before and after a job means visitors would see no
     change, so the job can leave the CloudFront caches alone."""
@@ -150,27 +137,12 @@ def fingerprint(con):
     return hashlib.sha256(body.encode()).hexdigest()[:16]
 
 
-def export(con, template, out_dir):
-    C, DATA, STANCES = build(con)
-    GLOSS = load_glossary(con)
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    json.dump({"C": C, "DATA": DATA, "STANCES": STANCES, "GLOSS": GLOSS},
-              open(out_dir / "site-data.json", "w", encoding="utf-8"), ensure_ascii=False)
-    html = inject(template, C, DATA, STANCES, GLOSS)
-    (out_dir / "index.html").write_text(html, encoding="utf-8")
-    n = sum(len(t["said"]) + len(t["did"]) for p in DATA.values() for t in p["topics"].values())
-    return {"people": len(C), "entries_on_site": n, "position_groups": sum(len(v) for v in STANCES.values()),
-            "glossary_terms": len(GLOSS), "site_bytes": len(html)}
-
-
 def main():
+    """python -m politiviews.export_site --fingerprint   (used by the jobs to see whether anything changed)"""
     import sys
-    if sys.argv[1:] == ["--fingerprint"]:
-        print(fingerprint(store.connect()))
-        return
-    root = Path(__file__).resolve().parents[2]
-    print(export(store.connect(), root / "site" / "template.html", root / "site"))
+    if sys.argv[1:] != ["--fingerprint"]:
+        raise SystemExit("usage: python -m politiviews.export_site --fingerprint")
+    print(fingerprint(store.connect()))
 
 
 if __name__ == "__main__":

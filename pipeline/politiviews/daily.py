@@ -1,11 +1,10 @@
 """The daily job: collect new official records for active people, store them, summarize what's new, group shared
-positions, define new glossary terms, export the site.
+positions, define new glossary terms. The site reads the result through the read API.
 
-  python -m politiviews.daily --bulk data/billstatus [--download] [--no-ai] [--no-export] [--full-scan]
+  python -m politiviews.daily --bulk data/billstatus [--download] [--no-ai] [--full-scan]
 
 Bill data: --download fetches only the GovInfo files that changed since the last download, and only bills whose
 content changed since the last run are scanned (see bulkcache.py). --full-scan rescans every bill.
---no-export skips writing site/index.html (on AWS the site reads its data from the read API instead).
 
 Environment: DATABASE_URL (required), ANTHROPIC_API_KEY (for summaries, position groups and glossary definitions),
 PV_MONTHLY_BUDGET (USD, default 10). Only people with people.active = true are collected. Everything is safe to rerun:
@@ -24,7 +23,6 @@ from . import glossary
 from . import stances
 from . import store
 from . import summarize as SUM
-from .export_site import export
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -110,8 +108,6 @@ def main():
     ap.add_argument("--bulk", default=str(ROOT / "data" / "billstatus"))
     ap.add_argument("--download", action="store_true")
     ap.add_argument("--no-ai", action="store_true")
-    ap.add_argument("--out", default=str(ROOT / "site"))
-    ap.add_argument("--no-export", action="store_true", help="don't write the full page (the API serves the data)")
     ap.add_argument("--full-scan", action="store_true", help="rescan every bill, not just the ones that changed")
     a = ap.parse_args()
     t0 = time.time()
@@ -133,9 +129,6 @@ def main():
         stats["glossary_candidates"] = glossary.find_candidates(con)
     else:
         stats.update(glossary.update(con, budget))
-    stats["said"] = "statement collectors run separately (phase 2)"
-    if not a.no_export:
-        stats.update(export(con, ROOT / "site" / "template.html", Path(a.out)))
     stats["seconds"] = round(time.time() - t0)
     store.finish_run(con, rid, stats)
     print(stats)

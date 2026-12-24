@@ -1,4 +1,4 @@
-/* PolitiViews phase 2 on AWS: guest and editor sign-in (Amazon Cognito) and signed calls to the flag and editor
+/* PolitiViews on AWS: guest and editor sign-in (Amazon Cognito) and signed calls to the flag and editor
    functions. Loaded only on the AWS copies of the site; the deploy workflow puts window.PV_EDIT in the page.
    No AWS SDK: AWS Signature Version 4 is done with the browser's built-in Web Crypto. */
 (function () {

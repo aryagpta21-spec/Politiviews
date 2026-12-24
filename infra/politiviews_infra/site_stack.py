@@ -5,7 +5,7 @@
 - With a domain: a certificate (ACM, checked through DNS) and Route 53 records (IPv4 + IPv6).
 - The read API at /api/*: a Lambda function only CloudFront can call. CloudFront keeps each answer until the
   next deploy clears the cache, so the database is asked once per answer per update (see api.py).
-- Phase 2 (editing.py): readers' flags and editor tools, photos at /media/*, approvals and photos at /api/site.
+- Flags and editor tools (editing.py): readers' flags and editor tools, photos at /media/*, approvals and photos at /api/site.
 - A role that only GitHub Actions in this repository's matching GitHub environment can use. It can upload
   to this one bucket and clear this one distribution's cache, and nothing else.
 """
@@ -137,15 +137,6 @@ class SiteStack(cdk.Stack):
         role.add_to_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[bucket.bucket_arn]))
         role.add_to_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
                                                resources=[bucket.arn_for_objects("*")]))
-        if prod:
-            # Two one-time workflows copy a GitHub secret into AWS without printing it: "Copy the database address
-            # to AWS" (DATABASE_URL, for the Supabase-to-Aurora copy) and "Copy the Claude API key to AWS"
-            # (ANTHROPIC_API_KEY, for the nightly AI steps). Only these two parameters, and only from main.
-            from .data_stack import ANTHROPIC_PARAM, SUPABASE_PARAM
-            role.add_to_policy(iam.PolicyStatement(
-                actions=["ssm:PutParameter"],
-                resources=[f"arn:{cdk.Aws.PARTITION}:ssm:{cdk.Aws.REGION}:{cdk.Aws.ACCOUNT_ID}:parameter{n}"
-                           for n in (SUPABASE_PARAM, ANTHROPIC_PARAM)]))
         role.add_to_policy(iam.PolicyStatement(
             actions=["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
             resources=[f"arn:{cdk.Aws.PARTITION}:cloudfront::{cdk.Aws.ACCOUNT_ID}:distribution/{dist.distribution_id}"]))
@@ -154,7 +145,7 @@ class SiteStack(cdk.Stack):
         from .data_stack import SITES_PATH
         edit.finish(dist, [f"https://{d}" for d in domain_names] + [f"https://{dist.distribution_domain_name}"],
                     SITES_PATH)
-        # The deploy workflow reads the phase 2 settings (IDs and addresses, no secrets) to put them in the page.
+        # The deploy workflow reads the editing settings (IDs and addresses, no secrets) to put them in the page.
         role.add_to_policy(iam.PolicyStatement(actions=["ssm:GetParameter"],
                                                resources=[edit.config_param.parameter_arn]))
         # These four values go into the GitHub environment as variables (see infra/README.md).

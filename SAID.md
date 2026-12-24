@@ -8,8 +8,8 @@ One command collects quotes for everyone on every topic:
     python -m politiviews.said --no-ai         # rules only, no AI cost
     python -m politiviews.said --no-db --out ../site/said-more.js   # no database: write the site add-on file
 
-It also runs by itself every Monday (`.github/workflows/said.yml`), or any time from the Actions tab
-("Run workflow", optionally with a list of people).
+On AWS it runs by itself every Monday at 09:41 UTC (the weekly Fargate job), or any time with
+`infra/run-job.sh weekly` in CloudShell. Changes to this code reach the job once merged: it downloads `main` when it starts.
 
 ## How it works
 1. **List** documents where each person speaks: presidential documents (GovInfo), the American Presidency
@@ -21,7 +21,7 @@ It also runs by itself every Monday (`.github/workflows/said.yml`), or any time 
 4. **Review (optional AI)**: with `ANTHROPIC_API_KEY` set, Claude Haiku reads the top 30 candidates per person and
    topic and keeps up to 10 that show the person's own position, within `PV_MONTHLY_BUDGET`. About 200 small
    calls for 8 people; spending is logged in `ai_spend` as `said_review`. Without a key, the rule ranking is used.
-5. **Save** as `said` entries in the database; `export_site.py` then puts them on the site.
+5. **Save** as `said` entries in the database; the read API serves them to the site, and the job refreshes its cache.
 
 ## Adding a person
 Add one line to `SAID_SOURCES` in `said.py` with their sources and roles (for the context line), e.g.
