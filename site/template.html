@@ -1255,12 +1255,14 @@ function findPeople(q){var s=' '+q.toLowerCase().replace(/[’']s\b/g,'').replac
 function findName(q){return findPeople(q)[0]}
 function findTopic(q){var s=' '+q.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ')+' ',best=null,score=0;for(var t in TOPICS){var n=0;TOPICS[t].forEach(function(w){if(s.indexOf(' '+w+' ')>-1||s.indexOf(' '+w+'s ')>-1)n+=w.split(' ').length});if(n>score){best=t;score=n}}return best}
 function entryFor(c){var t=topic;return t?(DATA[c.id].topics[t]||null):null}
-function avatar(c){var ini=c.name.split(' ').map(function(w){return w[0]}).join('');var ph=(typeof PHOTOS!=='undefined'&&PHOTOS[c.id])?'/_blob/'+PHOTOS[c.id].asset:c.photo;
+function avatar(c){var ini=c.name.split(' ').map(function(w){return w[0]}).join('');var P=(typeof PHOTOS!=='undefined')&&PHOTOS[c.id],ph=P?(P.url||'/_blob/'+P.asset):c.photo;
  return '<span class="av" aria-hidden="true">'+(ph?'<img src="'+ph+'" alt="">':ini)+'</span>'}
 function keyText(c){var e=entryFor(c);return e?e.key:'Not researched yet.'}
 function pick(c){var cur2=active===c.id;
  return '<button class="pick" data-id="'+c.id+'" aria-current="'+cur2+'" style="--c:'+c.c+';--ct:'+c.ct+'">'+avatar(c)+'<span class="hd"><span class="nm">'+c.name+'<em>'+c.party+'</em></span><span class="ks"><b>'+(general?'On '+topicLabel(topic).toLowerCase():'On '+esc(cur.trim().split(/\s+/).length<=2?cur:topicLabel(topic)))+':</b> '+esc(keyText(c))+'</span></span></button>'}
 var ENT={},flagOpen=null,flagged={};
+/* An entry's key: its database id when the data has one (stays put when new entries arrive), else its position. */
+function ekey(cid,t,side,i,x){return x&&x.id?'e'+x.id:cid+'|'+t+'|'+side+i}
 var REASONS=['Quote is wrong or not theirs','Missing or misleading context','Wrong date or source','Wrong status','Seems one-sided','Something else'];
 function itop(x,fid){var done=flagged[fid];
  return '<div class="itop"><span>'+tagh(x)+reviewBadge(fid)+'</span><button class="flag'+(done?' sent':'')+'" data-flag="'+fid+'" aria-expanded="'+(flagOpen===fid)+'" title="'+(done?'Flag sent':'Flag this claim')+'" aria-label="'+(done?'Flag sent':'Flag this claim')+'">'+
@@ -1277,11 +1279,16 @@ async function sendFlag(form){
  if(!r){msg.textContent='Pick a reason first.';return}
  var details=form.querySelector('textarea').value.trim(),btn=form.querySelector('.fsend');btn.disabled=true;msg.textContent='Sending…';
  try{
+  var item={entry:fid,candidate:f.c.name,type:f.type,claim:String(f.x.text).slice(0,400),source:f.x.url,reason:r.value,details:details.slice(0,1000)};
+  if(window.PVAWS){
+   try{await PVAWS.flag(item)}catch(e){if(e.status===429){btn.disabled=false;msg.textContent=e.message;return}throw e}
+  }else{
   var db=await claude.use('db'),user=await claude.use('user'),uid=user?await user.id():null;
   if(!db||!uid)throw {code:'unavailable'};
   var ref=db.doc('reports/'+uid),snap=await ref.get(),items=(snap.exists&&snap.data().items)||[];
-  items.push({entry:fid,candidate:f.c.name,type:f.type,claim:String(f.x.text).slice(0,400),source:f.x.url,reason:r.value,details:details.slice(0,1000),at:new Date().toISOString(),status:'new'});
+  items.push(Object.assign(item,{at:new Date().toISOString(),status:'new'}));
   await ref.set({items:items.slice(-100)});
+  }
   flagged[fid]=true;flagOpen=null;renderList();
  }catch(err){
   btn.disabled=false;
@@ -1601,12 +1608,12 @@ function detail(c){var e=entryFor(c),lab=general?'On '+topicLabel(topic).toLower
  if(VIEW==='side')return h+sideBySide(SA,DO)+FOOT;
  if(VIEW==='time')return h+timeline(SA,DO)+FOOT;
  h+=orderBar(SA.length+DO.length);
- var saidItem=function(x){var fid=c.id+'|'+(topic)+'|s'+e.said.indexOf(x);ENT[fid]={c:c,x:x,type:'said'};
+ var saidItem=function(x){var fid=ekey(c.id,topic,'s',e.said.indexOf(x),x);ENT[fid]={c:c,x:x,type:'said'};
   return '<div class="item">'+itop(x,fid)+(x.ctx?'<p class="ctx"><b>Context</b>'+esc(x.ctx)+'</p>':'')+'<blockquote style="--c:'+c.c+';--ct:'+c.ct+'">“'+esc(x.text)+'”</blockquote>'+
    '<div class="meta"><span class="cd">'+esc(x.date)+'</span><span class="ok">&#10003; Quote matches source word for word</span></div>'+
    '<details class="srcd"><summary>Source</summary><p class="src">'+esc(x.where)+', '+esc(x.date)+(x.src?' · '+esc(x.src):'')+'</p><a class="lnk" style="margin:0" target="_blank" rel="noopener" href="'+x.url+'">'+esc(x.link||'Read the full transcript')+'</a></details></div>'};
  var doneItem=function(x){var tone=/^(Implemented|Became law|Signed|Signed into law|Amendment adopted|Passed)/.test(x.status)?'var(--ver-ink)':(/Vetoed|rejected|Blocked|Reversed/i.test(x.status)?'var(--warn)':'var(--muted)');
-  var fid=c.id+'|'+(topic)+'|d'+e.did.indexOf(x);ENT[fid]={c:c,x:x,type:'did'};
+  var fid=ekey(c.id,topic,'d',e.did.indexOf(x),x);ENT[fid]={c:c,x:x,type:'did'};
   var ex=x.ai_explain?'<p class="explain"><b>What it does</b>'+gl(x.ai_explain)+' <span class="by">Summary written by AI from '+esc(x.ai_basis||'the official record')+'. Not yet reviewed by a person.</span></p>'
    :x.explain?'<p class="explain"><b>What it does</b>'+gl(x.explain)+' <span class="by">Summary by the Congressional Research Service, Congress&rsquo;s nonpartisan research office.</span></p>'
    :x.quote_explain?'<p class="explain"><b>In the document&rsquo;s own words</b>&ldquo;'+esc(x.quote_explain)+'&rdquo;</p>':'';
@@ -2026,12 +2033,13 @@ function fmtDate(iso){try{return new Date(iso).toLocaleDateString('en-US',{month
 function reviewBadge(fid){var r=REVIEWS[fid];if(!r)return '';
  return '<span class="pill verified">&#10003; Human-verified &middot; '+esc(r.initials)+', '+esc(fmtDate(r.at))+'</span>'}
 function allEntries(){var out=[];C.forEach(function(c){var tp=DATA[c.id].topics;Object.keys(tp).forEach(function(t){var e=tp[t];
-  e.said.forEach(function(x,i){out.push({fid:c.id+'|'+t+'|s'+i,c:c,t:t,type:'Said',x:x})});
-  e.did.forEach(function(x,i){out.push({fid:c.id+'|'+t+'|d'+i,c:c,t:t,type:'Done',x:x})})})});return out}
+  e.said.forEach(function(x,i){out.push({fid:ekey(c.id,t,'s',i,x),c:c,t:t,type:'Said',x:x})});
+  e.did.forEach(function(x,i){out.push({fid:ekey(c.id,t,'d',i,x),c:c,t:t,type:'Done',x:x})})})});return out}
 function renderReview(){var el=document.getElementById('reviewbody');if(!el)return;
+ if(!EDITOR&&window.PVAWS){el.innerHTML=signInView();return}
  if(!EDITOR){el.innerHTML='<div class="empty">The review tools are for people with edit access to PolitiViews.</div>';return}
  var all=allEntries(),done=all.filter(function(k){return REVIEWS[k.fid]}).length;
- var h='<div class="rvtop"><label for="rv-ini">Your initials</label><input id="rv-ini" maxlength="4" value="'+esc(getInitials())+'" autocomplete="off"><span class="note" style="margin:0">'+done+' of '+all.length+' entries human-verified</span></div>';
+ var h='<div class="rvtop"><label for="rv-ini">Your initials</label><input id="rv-ini" maxlength="4" value="'+esc(getInitials())+'" autocomplete="off"><span class="note" style="margin:0">'+done+' of '+all.length+' entries human-verified</span>'+(window.PVAWS?'<span class="note" style="margin:0 0 0 auto">Signed in as '+esc(PVAWS.email()||'')+' <button class="rvlink" data-signout>Sign out</button></span>':'')+'</div>';
  h+='<h3>Flags from readers</h3>'+(FLAGS===null?'<p class="note">Loading flags…</p>':(FLAGS.length?'<div class="rvlist">'+FLAGS.map(function(f,i){
    return '<div class="rvrow'+(f.status==='resolved'?' done':'')+'"><div><b>'+esc(f.candidate)+' · '+(f.type==='did'?'Done':'Said')+'</b> — '+esc(f.reason)+'<p class="rvclaim">“'+esc(String(f.claim).slice(0,180))+'”</p>'+(f.details?'<p class="rvnote">'+esc(f.details)+'</p>':'')+
    '<p class="cd">'+esc(fmtDate(f.at))+' · <a href="'+esc(f.source)+'" target="_blank" rel="noopener">source</a></p></div>'+
@@ -2047,28 +2055,88 @@ function renderReview(){var el=document.getElementById('reviewbody');if(!el)retu
  [].forEach.call(el.querySelectorAll('[data-unapprove]'),function(b){b.onclick=function(){approve(b.dataset.unapprove,false)}});
  [].forEach.call(el.querySelectorAll('[data-resolve]'),function(b){b.onclick=function(){resolveFlag(+b.dataset.resolve)}})}
 function rvMsg(t){var m=document.querySelector('.rvmsg');if(m)m.textContent=t;else{var n=document.querySelector('.note');}}
+var AWSED=!!window.PVAWS;   /* the AWS copy of the site: editors sign in with Cognito (pv-aws.js) */
 async function approve(fid,on){var ini=getInitials();
  if(on&&!ini){var i=document.getElementById('rv-ini');if(i){i.focus();i.classList.add('need')}return}
  var next=Object.assign({},REVIEWS);if(on)next[fid]={initials:ini,at:new Date().toISOString()};else delete next[fid];
- try{await DB.doc('site/reviews').set({items:next});REVIEWS=next;renderReview();if(document.body.classList.contains('home')===false)renderList()}
- catch(e){rvMsg('Couldn’t save. Check that you have edit access, then try again.')}}
-async function loadFlags(){if(!DB||!EDITOR)return;try{var snap=await DB.collection('reports').get(),list=[];
- snap.docs.forEach(function(d){(d.data().items||[]).forEach(function(it,j){list.push(Object.assign({_doc:d.id,_i:j},it))})});
- list.sort(function(a,b){return String(b.at).localeCompare(String(a.at))});FLAGS=list}catch(e){FLAGS=[]}renderReview()}
-async function resolveFlag(i){var f=FLAGS[i];try{var ref=DB.doc('reports/'+f._doc),snap=await ref.get(),items=(snap.data()||{}).items||[];
- if(items[f._i])items[f._i].status='resolved';await ref.set({items:items});f.status='resolved';renderReview()}catch(e){rvMsg('Couldn’t update that flag.')}}
+ try{if(AWSED){var r=await PVAWS.editor('POST','/review',{entry:fid,on:on,initials:ini||'X'});if(on)next[fid]=r.review}
+  else await DB.doc('site/reviews').set({items:next});
+  REVIEWS=next;renderReview();if(document.body.classList.contains('home')===false)renderList()}
+ catch(e){rvMsg(AWSED&&e.message?e.message:'Couldn’t save. Check that you have edit access, then try again.')}}
+async function loadFlags(){if(!EDITOR)return;
+ try{if(AWSED){FLAGS=(await PVAWS.editor('GET','/flags')).flags}
+  else{if(!DB)return;var snap=await DB.collection('reports').get(),list=[];
+   snap.docs.forEach(function(d){(d.data().items||[]).forEach(function(it,j){list.push(Object.assign({_doc:d.id,_i:j},it))})});
+   list.sort(function(a,b){return String(b.at).localeCompare(String(a.at))});FLAGS=list}}catch(e){FLAGS=[]}renderReview()}
+async function resolveFlag(i){var f=FLAGS[i];
+ try{if(AWSED){var ini=getInitials();if(!ini){var el=document.getElementById('rv-ini');if(el){el.focus();el.classList.add('need')}return}
+   await PVAWS.editor('POST','/flags/resolve',{id:f.id,initials:ini})}
+  else{var ref=DB.doc('reports/'+f._doc),snap=await ref.get(),items=(snap.data()||{}).items||[];
+   if(items[f._i])items[f._i].status='resolved';await ref.set({items:items})}
+  f.status='resolved';renderReview()}catch(e){rvMsg('Couldn’t update that flag.')}}
+/* Photos are shrunk to at most 800 pixels and re-saved as JPEG in the browser first: smaller files, and the copy
+   carries none of the original's hidden details (camera, location). */
+function shrink(file){return new Promise(function(ok,no){var img=new Image(),u=URL.createObjectURL(file);
+ img.onload=function(){var k=Math.min(1,800/Math.max(img.width,img.height)),cv=document.createElement('canvas');
+  cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  URL.revokeObjectURL(u);cv.toBlob(function(b){b?ok(b):no(new Error('shrink'))},'image/jpeg',.88)};
+ img.onerror=function(){URL.revokeObjectURL(u);no(new Error('not an image'))};img.src=u})}
+async function uploadAws(cid,file){var ini=getInitials()||'X',blob=await shrink(file);
+ var up=await PVAWS.editor('POST','/photo/upload',{person:cid,contentType:'image/jpeg'}),fd=new FormData();
+ Object.keys(up.fields).forEach(function(k){fd.append(k,up.fields[k])});fd.append('file',blob,'photo.jpg');
+ var r=await fetch(up.url,{method:'POST',body:fd});if(!r.ok)throw new Error('upload '+r.status);
+ return (await PVAWS.editor('POST','/photo',{person:cid,key:up.key,initials:ini,credit:'Official portrait'})).photo}
 function pickPhoto(cid){var inp=document.createElement('input');inp.type='file';inp.accept='image/*';
  inp.onchange=async function(){var file=inp.files[0];if(!file)return;
-  try{var up=await ASSETS.upload(file),next=Object.assign({},PHOTOS);next[cid]={asset:up.id,credit:'Official portrait'};
-   await DB.doc('site/photos').set({items:next});PHOTOS=next;renderList()}catch(e){alertBox('The photo couldn’t be saved. Try a JPG or PNG under 20 MB.')}};
+  try{var next=Object.assign({},PHOTOS);
+   if(AWSED)next[cid]=await uploadAws(cid,file);
+   else{var up=await ASSETS.upload(file);next[cid]={asset:up.id,credit:'Official portrait'};await DB.doc('site/photos').set({items:next})}
+   PHOTOS=next;renderList()}catch(e){alertBox('The photo couldn’t be saved. Try a JPG or PNG under 20 MB.')}};
  inp.click()}
-async function removePhoto(cid){var next=Object.assign({},PHOTOS);delete next[cid];try{await DB.doc('site/photos').set({items:next});PHOTOS=next;renderList()}catch(e){}}
+async function removePhoto(cid){var next=Object.assign({},PHOTOS);delete next[cid];
+ try{if(AWSED)await PVAWS.editor('POST','/photo/remove',{person:cid,initials:getInitials()||'X'});else await DB.doc('site/photos').set({items:next});
+  PHOTOS=next;renderList()}catch(e){}}
 function alertBox(t){var d=document.querySelector('.detail');if(d){var p=document.createElement('p');p.className='rvmsg';p.textContent=t;d.prepend(p)}}
-function photoControls(c){if(!EDITOR||!ASSETS)return '';var has=PHOTOS[c.id];
+function photoControls(c){if(!EDITOR||!(ASSETS||AWSED))return '';var has=PHOTOS[c.id];
  return '<span class="phc"><button class="rvlink" data-photo="'+c.id+'">'+(has?'Change photo':'Add photo')+'</button>'+(has?'<button class="rvlink" data-rmphoto="'+c.id+'">Remove</button>':'')+'</span>'}
 document.getElementById('list').addEventListener('click',function(ev){var b=ev.target.closest('[data-photo]');if(b){pickPhoto(b.dataset.photo);return}
  b=ev.target.closest('[data-rmphoto]');if(b)removePhoto(b.dataset.rmphoto)});
+/* ---- editor sign-in (AWS copy only) ---- */
+var SIGNIN={step:null,msg:'',email:''};
+function siMsg(t){SIGNIN.msg=t;var m=document.querySelector('.signin .rvmsg');if(m)m.textContent=t;else renderReview()}
+function signInView(){var st=SIGNIN.step,h='<div class="signin">';
+ if(st&&st.challenge==='NEW_PASSWORD_REQUIRED')h+='<p>Welcome. Choose your own password (at least 12 characters).</p><form data-si="newpw"><label>New password <input type="password" name="pw" autocomplete="new-password" minlength="12" required></label><button class="rvbtn" type="submit">Save and sign in</button></form>';
+ else if(st&&st.challenge==='SOFTWARE_TOKEN_MFA')h+='<p>Enter the 6-digit code from your authenticator app.</p><form data-si="mfa"><label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button class="rvbtn" type="submit">Sign in</button></form>';
+ else if(st&&st.reset)h+='<p>We emailed a code to '+esc(st.email)+'.</p><form data-si="reset2"><label>Code <input name="code" inputmode="numeric" required></label><label>New password <input type="password" name="pw" autocomplete="new-password" minlength="12" required></label><button class="rvbtn" type="submit">Set password</button></form>';
+ else h+='<p>Editors only. Sign in with the email you were invited with.</p><form data-si="login"><label>Email <input type="email" name="email" autocomplete="username" required value="'+esc(SIGNIN.email||'')+'"></label><label>Password <input type="password" name="pw" autocomplete="current-password" required></label><button class="rvbtn" type="submit">Sign in</button> <button class="rvlink" type="button" data-si-forgot>Forgot password?</button></form>';
+ return h+'<p class="rvmsg" role="status">'+esc(SIGNIN.msg)+'</p></div>'}
+function siError(e){var c=e&&e.code;return c==='NotAuthorizedException'?'Wrong email or password.':c==='CodeMismatchException'?'That code isn’t right.':
+ c==='InvalidPasswordException'?'Use a longer password (at least 12 characters, with upper- and lower-case letters and a number).':c==='LimitExceededException'||c==='TooManyRequestsException'?'Too many tries. Wait a few minutes.':'Couldn’t sign in. Try again.'}
+async function siSubmit(form){var kind=form.dataset.si,v=function(n){var el=form.querySelector('[name='+n+']');return el?el.value.trim():''};
+ siMsg('One moment…');
+ try{var r;
+  if(kind==='login'){SIGNIN.email=v('email');r=await PVAWS.signIn(SIGNIN.email,form.querySelector('[name=pw]').value)}
+  else if(kind==='newpw'||kind==='mfa')r=await PVAWS.answer(SIGNIN.step,kind==='mfa'?v('code'):form.querySelector('[name=pw]').value);
+  else if(kind==='reset2'){await PVAWS.confirmReset(SIGNIN.step.email,v('code'),form.querySelector('[name=pw]').value);SIGNIN={step:null,msg:'Password set. Sign in now.',email:SIGNIN.step.email};renderReview();return}
+  if(r&&r.challenge){SIGNIN={step:r,msg:'',email:SIGNIN.email};renderReview();return}
+  SIGNIN={step:null,msg:'',email:SIGNIN.email};await becomeEditor()}
+ catch(e){siMsg(siError(e))}}
+async function becomeEditor(){EDITOR=true;document.getElementById('nav-review').hidden=false;FLAGS=null;renderReview();loadFlags();
+ if(!document.body.classList.contains('home'))renderList()}
+document.addEventListener('submit',function(ev){var f=ev.target.closest&&ev.target.closest('form[data-si]');if(f){ev.preventDefault();siSubmit(f)}});
+document.addEventListener('click',async function(ev){
+ if(ev.target.closest('[data-si-forgot]')){var em=(document.querySelector('form[data-si=login] [name=email]')||{}).value||'';
+  if(!em){siMsg('Type your email first, then press “Forgot password?”.');return}
+  try{await PVAWS.resetPassword(em.trim())}catch(e){}SIGNIN={step:{reset:true,email:em.trim()},msg:'',email:em.trim()};renderReview();return}
+ if(ev.target.closest('[data-signout]')){PVAWS.signOut();EDITOR=false;FLAGS=null;document.getElementById('nav-review').hidden=true;renderReview();
+  if(!document.body.classList.contains('home'))renderList()}});
 (async function initReview(){
+ if(AWSED){
+  try{var r=await fetch('/api/site',{credentials:'same-origin'});if(r.ok){var d=await r.json();PHOTOS=d.photos||{};REVIEWS=d.reviews||{};
+   if(!document.body.classList.contains('home'))renderList()}}catch(e){}
+  var f=document.querySelector('footer .fin');if(f){var a=document.createElement('a');a.href='#review';a.textContent='Editors';a.className='fedit';a.onclick=function(ev){ev.preventDefault();go('review')};f.appendChild(a)}
+  if(await PVAWS.ready())await becomeEditor();else renderReview();
+  return}
  try{if(!window.claude||!claude.use)return;
   var db=await claude.use('db');if(!db)return;DB=db;
   db.doc('site/photos').onSnapshot(function(s){PHOTOS=(s.exists&&s.data().items)||{};if(!document.body.classList.contains('home'))renderList()},function(){});
@@ -2116,6 +2184,7 @@ document.getElementById('list').addEventListener('click',function(ev){var b=ev.t
 </script>
 
 <script>(function(){function fh(){var f=document.querySelector('footer');if(f)document.documentElement.style.setProperty('--fh',f.offsetHeight+'px')}fh();window.addEventListener('resize',fh);window.addEventListener('load',fh)})();</script>
+<style id="pv-edit">.signin{max-width:420px}.signin form{display:grid;gap:12px;margin:12px 0}.signin label{display:grid;gap:4px;font-weight:600;font-size:14px}.signin input{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.fin .fedit{color:inherit;opacity:.7;font-size:13px}</style>
 <style id="pv-steps">.gtopbar{display:flex;justify-content:flex-end;margin:0 0 6px}.gseeall{font-weight:600}.gcrumbs .gseeall{margin-left:auto}.gcrumbs .gseeall+.gchange{margin-left:8px}</style>
 <style id="pv-compact">
 /* results pages: shorter banner so entries start higher on the screen */

@@ -85,7 +85,7 @@ jobs:
           else
             cp site/template.html site/index.html
           fi
-          cp site/index.html site/said-more.js site/stances-more.js site/capitol-aoc.jpg public/
+          cp site/index.html site/said-more.js site/stances-more.js site/capitol-aoc.jpg site/pv-aws.js public/
           grep -q '<title>PolitiViews</title>' public/index.html || { echo "::error::Built page has no PolitiViews title"; exit 1; }
           # The same page without its data, which loads it from /api/* instead (used if the API answers; see below).
           (cd pipeline && python3 -m politiviews.api_page ../public/index.html "$RUNNER_TEMP/api-page.html")
@@ -110,6 +110,21 @@ jobs:
           else
             echo "::warning::The read API at $url/api/people didn't answer with data, so this deploy keeps the data inside the page. See infra/README.md, 'The read API'."
             echo "mode=embedded" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Turn on flags and editor tools (phase 2)
+        id: edit
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          # The settings (IDs and addresses, no secrets) come from the site stack. Without them (stack not updated
+          # yet), the page works as before: flags offer "Copy flag" and the review tools stay off.
+          if aws ssm get-parameter --name "/politiviews/sites/$TARGET/edit" --query Parameter.Value --output text \
+               > "$RUNNER_TEMP/edit.json" 2>/dev/null && [ -s "$RUNNER_TEMP/edit.json" ]; then
+            (cd pipeline && python3 -m politiviews.api_page --edit "$RUNNER_TEMP/edit.json" ../public/index.html)
+            echo "edit=on" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No editing settings for $TARGET yet (run 'npx aws-cdk@2 deploy --all'); flags and editor tools stay off."
+            echo "edit=off" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload to S3
@@ -160,7 +175,7 @@ jobs:
           done
           enc=$( (curl -sS -o /dev/null -D - -H 'Accept-Encoding: br, gzip' "$url/" || true) | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')
           files=""
-          for f in said-more.js stances-more.js capitol-aoc.jpg; do
+          for f in said-more.js stances-more.js capitol-aoc.jpg pv-aws.js; do
             files="$files $f:$(curl -sS -o /dev/null -w '%{http_code}' "$url/$f" || true)"
           done
           http=$(curl -sS -o /dev/null -w '%{http_code}' "http://${url#*://}/" || true)
@@ -174,6 +189,8 @@ jobs:
             echo "- Plain http redirects: $([ "$http" = "301" ] && echo yes || echo "no ($http)")"
             if [ "${{ steps.mode.outputs.mode }}" = "api" ]; then echo "- Data: from the read API (${{ steps.warm.outputs.api }})"
             else echo "- Data: built into the page (the read API didn't answer)"; fi
+            if [ "${{ steps.edit.outputs.edit }}" = "on" ]; then echo "- Flags and editor tools: on"
+            else echo "- Flags and editor tools: off (no editing settings yet)"; fi
             echo "- Commit: ${GITHUB_SHA::7}"
           } | tee -a "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/summary.md"
           [ -n "$ok" ] || { echo "::error::The live page doesn't match this build"; exit 1; }

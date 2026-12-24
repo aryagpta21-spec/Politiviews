@@ -18,7 +18,8 @@ NONE_DID = "No official action on this topic found in the records collected so f
 
 
 def said_item(r):
-    x = {"tags": r["subtopics"], "ctx": r["context"], "text": r["text"], "date": r["date_text"], "url": r["url"]}
+    x = {"id": r["id"], "tags": r["subtopics"], "ctx": r["context"], "text": r["text"], "date": r["date_text"],
+         "url": r["url"]}
     for k in ("where", "src", "link"):
         if r["extra"].get(k):
             x[k] = r["extra"][k]
@@ -26,8 +27,8 @@ def said_item(r):
 
 
 def did_item(r):
-    x = {"tags": r["subtopics"], "kind": r["kind"], "text": r["text"], "date": r["date_text"], "status": r["status"],
-         "url": r["url"]}
+    x = {"id": r["id"], "tags": r["subtopics"], "kind": r["kind"], "text": r["text"], "date": r["date_text"],
+         "status": r["status"], "url": r["url"]}
     for k in ("record", "sub", "bill_url", "note", "court", "explain", "quote_explain"):
         if r["extra"].get(k):
             x[k] = r["extra"][k]
