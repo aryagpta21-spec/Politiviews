@@ -18,8 +18,9 @@ cluster=$(out JobsCluster); subnets=$(out JobsSubnets); sg=$(out JobsSecurityGro
 net="awsvpcConfiguration={subnets=[$subnets],securityGroups=[$sg],assignPublicIp=ENABLED}"
 
 if [ "$job" = last ]; then
+  # --limit (not --max-items, which adds a "None" paging line to the output)
   stream=$(aws logs describe-log-streams --log-group-name "$logs" --order-by LastEventTime --descending \
-             --max-items 1 --query 'logStreams[0].logStreamName' --output text)
+             --limit 1 --query 'logStreams[0].logStreamName' --output text | head -n 1)
   [ -n "$stream" ] && [ "$stream" != None ] || { echo "No job has run yet."; exit 0; }
   echo "Most recent job: $stream"
   aws logs tail "$logs" --log-stream-names "$stream" --since 7d --format short
