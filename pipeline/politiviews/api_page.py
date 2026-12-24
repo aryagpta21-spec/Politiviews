@@ -81,6 +81,7 @@ def to_api_page(html: str) -> str:
 
 EDIT_MARK = "pv-edit-config"
 EDIT_KEYS = ("region", "identityPoolId", "guestRoleArn", "userPoolId", "clientId", "flagUrl", "editorUrl")
+EDIT_OPTIONAL = ("adminUrl",)
 
 
 def add_edit(html: str, cfg: dict) -> str:
@@ -91,7 +92,7 @@ def add_edit(html: str, cfg: dict) -> str:
     missing = [k for k in EDIT_KEYS if not str(cfg.get(k, "")).strip()]
     if missing:
         raise ValueError("Editing settings missing: " + ", ".join(missing))
-    data = json.dumps({k: cfg[k] for k in EDIT_KEYS}, separators=(",", ":")).replace("</", "<\\/")
+    data = json.dumps({k: cfg[k] for k in EDIT_KEYS + EDIT_OPTIONAL if cfg.get(k)}, separators=(",", ":")).replace("</", "<\\/")
     tag = f'<script id="{EDIT_MARK}">window.PV_EDIT={data};</script>\n<script src="/pv-aws.js"></script>\n'
     i = html.find("</head>")
     if i < 0:

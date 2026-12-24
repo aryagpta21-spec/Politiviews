@@ -19,6 +19,7 @@ token, so **no AWS keys are stored anywhere**.
 | **Database** | Aurora PostgreSQL 17, Serverless v2, 0 to 2 ACU. It pauses after 10 idle minutes and resumes in about 15 seconds. Encrypted; 7 days of backups; deletion protection; a final snapshot if the stack is ever deleted |
 | **Jobs** | ECS Fargate (arm64). **Nightly at 10:17 UTC** and **Mondays at 09:41 UTC** (EventBridge Scheduler). Each run downloads `main` from GitHub and runs `infra/jobs/run.py`. The nightly job first applies `db/` (schema, people, topics). If what visitors see changed, a job clears the CloudFront caches and loads every API answer once. Any failure emails you |
 | **Read API** | `/api/people`, `/api/person/{id}`, `/api/health`: a Lambda in the private subnets, behind CloudFront (only CloudFront can call it). It logs in to Aurora as the read-only user `pv_api` with IAM, so no password is stored. CloudFront keeps every answer until the next job or deploy clears it |
+| **Admin page** (`/#admin`) | For members of the Cognito group `admins` (they get the admin role when they sign in). Three tabs: **Visitors** (page views and daily visitors, counted by `/api/hit` without cookies: a visitor is kept only as a hash with a daily random value, deleted after two days; robots aren't counted), **AI spending** (this month against the cap, by use, by day and month, latest calls), **Position groups** (create, edit, hide, delete; add or remove people with the entries that place them). The admin function reaches Aurora through a second function in the private subnets that logs in as `pv_admin`, which can read everything but change only `stance_groups` and `stance_members`. Titles get the same neutrality checks as AI-made groups, and a topic an admin changed is no longer rebuilt by the nightly job. Staging and production share the database, so group changes on either show on both |
 | **Flags and editor tools** | Each site has its own DynamoDB table, photos bucket (`/media/*`), cached `/api/site` (photos and approvals) and two IAM-signed function URLs: flags (any visitor, signed with an invisible Cognito guest sign-in; 20 a day per visitor, 500 a day per site) and editor tools (invite-only Cognito user pool). Every editor change goes into an audit log. Details: `politiviews_infra/editing.py` |
 | **Secrets** | Aurora's admin login is in Secrets Manager. The Claude API key is the SSM SecureString `/politiviews/anthropic-api-key`. The page's settings (`/politiviews/sites/<env>/edit`) are IDs and addresses only |
 
@@ -60,8 +61,14 @@ cd ~/politiviews && git pull        # first time: chmod go-w ~ && git clone http
 | `infra/add-editor.sh production EMAIL` | invite an editor (Cognito emails a temporary password); use `staging` for staging |
 | `infra/add-editor.sh production EMAIL --remove` | remove an editor; any open session ends within an hour |
 | `infra/add-editor.sh production --list` | list the editors |
+| `infra/add-admin.sh production EMAIL` | make someone an admin (invites them if they're new); they see **Admin** in the menu after signing in again |
+| `infra/add-admin.sh production EMAIL --remove` | take admin away (they stay an editor) |
+| `infra/add-admin.sh production --list` | list the admins |
 
 Job logs are also in CloudWatch (the `JobLogGroup` output of `PolitiViews-Data`).
+
+The database logins `pv_api` (read API) and `pv_admin` (admin page) are created and kept up to date by every job,
+including `infra/run-job.sh refresh`.
 
 **Editors** sign in with the **Editors** link at the bottom of the site, or at `/#review`. The first sign-in asks
 them to replace the temporary password, and **Forgot password?** emails a reset code. They stay signed in for up to 7

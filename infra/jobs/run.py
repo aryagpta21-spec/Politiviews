@@ -83,14 +83,34 @@ end $$;
 """
 
 
+# The admin page may change position groups, and nothing else.
+ADMIN_TABLES = ("stance_groups", "stance_members")
+ADMIN_WRITES = """grant insert, update, delete on {tables} to {u};
+grant usage on all sequences in schema public to {u};
+do $$ declare t text; begin
+  foreach t in array array[{names}] loop
+    if to_regclass('public.' || t) is not null and not exists (select 1 from pg_policies where schemaname = 'public'
+       and tablename = t and policyname = '{u}_write') then
+      execute format('create policy %I on public.%I for all to {u} using (true) with check (true)', '{u}_write', t);
+    end if;
+  end loop;
+end $$;
+"""
+
+
 def ensure_api_user(url):
-    """The read API logs in as a read-only user with IAM (no password). Safe to run every time."""
+    """The read API and the admin page log in with IAM (no passwords). Safe to run every time."""
     user = os.environ.get("PV_API_DB_USER", "pv_api")
+    admin = os.environ.get("PV_ADMIN_DB_USER", "pv_admin")
     with connect(url) as con:
         db = con.execute("select current_database()").fetchone()[0]
-        con.execute(API_GRANTS.format(u=user, db=f'"{db}"'))
-        con.execute(API_POLICIES.replace("{u}", user))
-    log(f"read API login '{user}' can read every table")
+        for u in (user, admin):
+            con.execute(API_GRANTS.format(u=u, db=f'"{db}"'))
+            con.execute(API_POLICIES.replace("{u}", u))
+        if con.execute("select to_regclass('public.stance_groups') is not null").fetchone()[0]:
+            con.execute(ADMIN_WRITES.format(u=admin, tables=", ".join(ADMIN_TABLES),
+                                            names=", ".join(f"'{t}'" for t in ADMIN_TABLES)))
+    log(f"read API login '{user}' can read every table; admin login '{admin}' can also change position groups")
 
 
 def env_for_pipeline(url):

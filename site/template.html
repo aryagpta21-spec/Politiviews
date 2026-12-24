@@ -1036,6 +1036,7 @@ body.home main{padding-bottom:0!important}
     <button data-go="glossary">Glossary</button>
     <button data-go="corrections">Corrections</button>
     <button data-go="review" id="nav-review" hidden>Review</button>
+    <button data-go="admin" id="nav-admin" hidden>Admin</button>
     <button class="navcta" type="button" onclick="var q=document.getElementById('q1');if(q){q.focus();q.scrollIntoView({block:'center'})}">Search</button>
   </nav>
 </header>
@@ -1102,6 +1103,8 @@ body.home main{padding-bottom:0!important}
     <h3>Who runs it</h3>
     <p>PolitiViews is a student-led civic project. It is not affiliated with any candidate, party or campaign.</p>
     <p>See something wrong? Press the flag above any claim and tell us why.</p>
+    <h3>Privacy</h3>
+    <p>Reading PolitiViews needs no account, and we use no ads or tracking cookies. We count page views and daily visitors without identifying anyone: each visit is reduced to a scrambled code that is deleted after two days.</p>
   </section>
 
   <section class="view info" id="v-how"><h2>How it works</h2>
@@ -1154,6 +1157,11 @@ body.home main{padding-bottom:0!important}
   <section class="view info wide" id="v-review"><h2>Review</h2>
     <p class="lead">Check each entry against its source and approve it. Only people with edit access see this page.</p>
     <div id="reviewbody"></div>
+  </section>
+
+  <section class="view info wide" id="v-admin"><h2>Admin</h2>
+    <p class="lead">Visitors, AI spending and position groups. Only admins see this page.</p>
+    <div id="adminbody"></div>
   </section>
 
   <section class="view info" id="v-glossary"><h2>Glossary</h2>
@@ -2003,9 +2011,9 @@ document.getElementById('f1').onsubmit=function(e){e.preventDefault();search(doc
 document.getElementById('f2').onsubmit=function(e){e.preventDefault();search(document.getElementById('q2').value)};
 [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.onclick=function(){go(b.dataset.go)}});
 [].forEach.call(document.querySelectorAll('[data-q]'),function(b){b.onclick=function(){search(b.dataset.q)}});
-var hh=(location.hash||'').slice(1);if(['about','how','labels','topics','glossary','corrections','review'].indexOf(hh)>-1)go(hh);
+var hh=(location.hash||'').slice(1);if(['about','how','labels','topics','glossary','corrections','review','admin'].indexOf(hh)>-1)go(hh);
 /* Typing #review (or another page name) into the address bar of an open page goes there too. */
-window.addEventListener('hashchange',function(){var h=(location.hash||'').slice(1);if(['about','how','labels','topics','glossary','corrections','review'].indexOf(h)>-1)go(h)});
+window.addEventListener('hashchange',function(){var h=(location.hash||'').slice(1);if(['about','how','labels','topics','glossary','corrections','review','admin'].indexOf(h)>-1)go(h)});
 renderTopics();glossaryPage();
 [].forEach.call(document.querySelectorAll('.tchip[data-q]'),function(b){var k=findTopic(b.dataset.q);if(k)b.innerHTML=ticon(k)+b.innerHTML});
 document.getElementById('list').addEventListener('click',function(ev){var v=ev.target.closest('[data-vsgo]');if(v){VIEW='vs';if(GCH&&GCH.view&&GCH.view!=='Everything')GCH.view='Said vs. done';renderList();var d=document.querySelector('.vs');if(d)window.scrollTo({top:d.getBoundingClientRect().top+scrollY-120,behavior:'smooth'});return}
@@ -2123,21 +2131,120 @@ async function siSubmit(form){var kind=form.dataset.si,v=function(n){var el=form
   if(r&&r.challenge){SIGNIN={step:r,msg:'',email:SIGNIN.email};renderReview();return}
   SIGNIN={step:null,msg:'',email:SIGNIN.email};await becomeEditor()}
  catch(e){siMsg(siError(e))}}
-async function becomeEditor(){EDITOR=true;document.getElementById('nav-review').hidden=false;FLAGS=null;renderReview();loadFlags();
+async function becomeEditor(){EDITOR=true;document.getElementById('nav-review').hidden=false;FLAGS=null;renderReview();loadFlags();checkAdmin();
  if(!document.body.classList.contains('home'))renderList()}
 document.addEventListener('submit',function(ev){var f=ev.target.closest&&ev.target.closest('form[data-si]');if(f){ev.preventDefault();siSubmit(f)}});
 document.addEventListener('click',async function(ev){
  if(ev.target.closest('[data-si-forgot]')){var em=(document.querySelector('form[data-si=login] [name=email]')||{}).value||'';
   if(!em){siMsg('Type your email first, then press “Forgot password?”.');return}
   try{await PVAWS.resetPassword(em.trim())}catch(e){}SIGNIN={step:{reset:true,email:em.trim()},msg:'',email:em.trim()};renderReview();return}
- if(ev.target.closest('[data-signout]')){PVAWS.signOut();EDITOR=false;FLAGS=null;document.getElementById('nav-review').hidden=true;renderReview();
+ if(ev.target.closest('[data-signout]')){PVAWS.signOut();EDITOR=false;ADMIN=false;FLAGS=null;document.getElementById('nav-review').hidden=true;document.getElementById('nav-admin').hidden=true;renderReview();renderAdmin();
   if(!document.body.classList.contains('home'))renderList()}});
+/* ---------- Admin page (#admin): visitors, AI spending, position groups. AWS copy only; admins only. ---------- */
+var ADMIN=false,ADM={tab:'visitors',days:30,stats:null,spend:null,st:null,topic:null,ents:{},msg:''};
+async function checkAdmin(){if(!window.PVAWS||!PVAWS.hasAdmin())return;
+ try{await PVAWS.admin('GET','/me');ADMIN=true;document.getElementById('nav-admin').hidden=false;renderAdmin();if(ADM.tab==='visitors'&&!ADM.stats)admLoad()}
+ catch(e){ADMIN=false;document.getElementById('nav-admin').hidden=true;renderAdmin()}}
+function money(v){v=Number(v)||0;return '$'+(v<1&&v>0?v.toFixed(3):v.toFixed(2))}
+function num(v){return (Number(v)||0).toLocaleString('en-US')}
+async function admLoad(){var t=ADM.tab;
+ try{if(t==='visitors')ADM.stats=(await PVAWS.admin('GET','/stats?days='+ADM.days)).days;
+  else if(t==='spend')ADM.spend=await PVAWS.admin('GET','/spend');
+  else if(t==='groups'){ADM.st=await PVAWS.admin('GET','/stances'+(ADM.topic?'?topic='+encodeURIComponent(ADM.topic):''));ADM.topic=ADM.st.topic}}
+ catch(e){ADM.msg=e.status===503?'The database is waking up. Try again in a few seconds.':(e.message||'Couldn’t load that.')}
+ renderAdmin()}
+function admChart(rows){var max=Math.max(1,Math.max.apply(null,rows.map(function(r){return r.views})));
+ return '<div class="admkey"><span><i style="background:var(--tint,#e8f1eb)"></i>Page views</span><span><i style="background:var(--accent)"></i>Visitors</span></div>'+
+ '<div class="admchart" role="img" aria-label="Page views and visitors by day">'+rows.map(function(r){
+  return '<div class="col" title="'+esc(fmtDay(r.day))+': '+num(r.views)+' views, '+num(r.visitors)+' visitors"><div class="bv" style="height:'+(r.views/max*100)+'%"></div><div class="bu" style="height:'+(r.visitors/max*100)+'%"></div></div>'}).join('')+'</div>'+
+ '<div class="admaxis"><span>'+esc(fmtDay(rows[0].day))+'</span><span>'+esc(fmtDay(rows[rows.length-1].day))+'</span></div>'}
+function fmtDay(d){try{return new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric'})}catch(e){return d}}
+function admVisitors(){var rows=ADM.stats;if(!rows)return '<p class="note">Loading…</p>';
+ var v=rows.reduce(function(a,r){return a+r.views},0),u=rows.reduce(function(a,r){return a+r.visitors},0),today=rows[rows.length-1];
+ var h='<div class="admtabs" style="margin-bottom:14px">'+[7,30,90].map(function(d){return '<button data-admdays="'+d+'" aria-pressed="'+(ADM.days===d)+'">'+d+' days</button>'}).join('')+'</div>';
+ h+='<div class="admstat"><div><b>'+num(v)+'</b><span>page views, last '+ADM.days+' days</span></div><div><b>'+num(u)+'</b><span>visitor-days (one visitor counted once a day)</span></div><div><b>'+num(today.views)+' / '+num(today.visitors)+'</b><span>today: views / visitors (UTC)</span></div></div>';
+ h+=admChart(rows);
+ h+='<details><summary>By day</summary><table class="admtable"><thead><tr><th>Day (UTC)</th><th class="n">Page views</th><th class="n">Visitors</th></tr></thead><tbody>'+rows.slice().reverse().map(function(r){return '<tr><td>'+esc(r.day)+'</td><td class="n">'+num(r.views)+'</td><td class="n">'+num(r.visitors)+'</td></tr>'}).join('')+'</tbody></table></details>';
+ return h+'<p class="note">Counted without cookies: each page load is a view, and a visitor is a browser and network address seen that day, kept only as a hash for two days. Search engines and other robots aren’t counted. Counting started when this page was added.</p>'}
+function admSpend(){var s=ADM.spend;if(!s)return '<p class="note">Loading…</p>';
+ var pct=Math.min(100,s.month_usd/(s.budget_usd||1)*100);
+ var h='<div class="admstat"><div><b>'+money(s.month_usd)+'</b><span>spent this month, of the '+money(s.budget_usd)+' monthly cap</span></div><div><b>'+num(s.month_calls)+'</b><span>AI calls this month</span></div></div>';
+ h+='<div class="admbar'+(s.month_usd>=s.budget_usd?' over':'')+'"><i style="width:'+pct+'%"></i></div><p class="note" style="margin-top:2px">When the cap is reached, the jobs stop making AI calls until next month.</p>';
+ h+='<h3>This month by use</h3>'+(s.by_purpose.length?'<table class="admtable"><thead><tr><th>Used for</th><th class="n">Calls</th><th class="n">Tokens in / out</th><th class="n">Cost</th></tr></thead><tbody>'+s.by_purpose.map(function(r){return '<tr><td>'+esc(r.purpose)+'</td><td class="n">'+num(r.calls)+'</td><td class="n">'+num(r.input_tokens)+' / '+num(r.output_tokens)+'</td><td class="n">'+money(r.usd)+'</td></tr>'}).join('')+'</tbody></table>':'<p class="note">No AI calls yet this month.</p>');
+ if(s.by_day.length){var max=Math.max.apply(null,s.by_day.map(function(r){return Number(r.usd)||0}))||1;
+  h+='<h3>Last 31 days</h3><div class="admchart" style="height:110px">'+s.by_day.map(function(r){return '<div class="col" title="'+esc(fmtDay(r.day))+': '+money(r.usd)+', '+num(r.calls)+' calls"><div class="bv" style="background:var(--accent);height:'+((Number(r.usd)||0)/max*100)+'%"></div></div>'}).join('')+'</div><div class="admaxis"><span>'+esc(fmtDay(s.by_day[0].day))+'</span><span>'+esc(fmtDay(s.by_day[s.by_day.length-1].day))+'</span></div>'}
+ if(s.by_month.length)h+='<h3>By month</h3><table class="admtable"><tbody>'+s.by_month.map(function(r){return '<tr><td>'+esc(r.month)+'</td><td class="n">'+money(r.usd)+'</td></tr>'}).join('')+'</tbody></table>';
+ if(s.recent.length)h+='<details><summary>Latest calls</summary><table class="admtable"><thead><tr><th>When</th><th>Used for</th><th>Model</th><th class="n">Tokens in / out</th><th class="n">Cost</th></tr></thead><tbody>'+s.recent.map(function(r){return '<tr><td>'+esc(fmtDate(r.at))+'</td><td>'+esc(r.purpose)+'</td><td>'+esc(r.model||'')+'</td><td class="n">'+num(r.input_tokens)+' / '+num(r.output_tokens)+'</td><td class="n">'+money(r.usd)+'</td></tr>'}).join('')+'</tbody></table></details>';
+ return h}
+var SGLAB={ai_unreviewed:'AI, not reviewed',ai_verified:'AI, checked by a person',human:'Written by a person'};
+function sgForm(g,isNew){var lab=g.label||'human';
+ return '<form data-sg="'+(isNew?'new':g.id)+'"><label>Position (short and neutral, no party names)<input type="text" name="title" maxlength="120" required value="'+esc(g.title||'')+'"></label>'+
+  '<label>One neutral sentence<textarea name="description" rows="2" maxlength="400">'+esc(g.description||'')+'</textarea></label>'+
+  '<div class="sgrow"><label>Subtopic<input type="text" name="subtopic" maxlength="80" value="'+esc(g.subtopic||'')+'"></label>'+
+  '<label>Order<input type="number" name="sort" style="width:80px" value="'+esc(g.sort||0)+'"></label>'+
+  '<label>Label<select name="label">'+Object.keys(SGLAB).map(function(k){return '<option value="'+k+'"'+(k===lab?' selected':'')+'>'+SGLAB[k]+'</option>'}).join('')+'</select></label>'+
+  '<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" name="hidden"'+(g.hidden?' checked':'')+'> Hidden from the site</label></div>'+
+  '<div class="sgrow"><button class="rvbtn" type="submit">'+(isNew?'Create group':'Save')+'</button>'+(isNew?'':'<button class="rvlink" type="button" data-sgdel="'+g.id+'">Delete group</button>')+'</div></form>'}
+function admGroups(){var s=ADM.st;if(!s)return '<p class="note">Loading…</p>';
+ var nm={};s.people.forEach(function(p){nm[p.id]=p.name});
+ var h='<div class="sgrow" style="margin-bottom:14px"><label style="font-weight:600;font-size:13px;display:grid;gap:3px">Topic<select class="admsel" id="sg-topic">'+s.topics.map(function(t){return '<option value="'+esc(t.key)+'"'+(t.key===s.topic?' selected':'')+'>'+esc(t.label)+'</option>'}).join('')+'</select></label>'+
+  '<label style="font-weight:600;font-size:13px;display:grid;gap:3px">Your initials<input id="adm-ini" class="admsel" maxlength="4" style="width:70px" value="'+esc(getInitials())+'"></label></div>';
+ h+='<p class="note">Changes show on the site within a few minutes. A topic an admin has changed is no longer rebuilt by the nightly job. Staging and production share one database, so changes made on either site show on both.</p>';
+ h+=s.groups.length?'':'<p class="note">No position groups for this topic yet.</p>';
+ s.groups.forEach(function(g){
+  h+='<div class="sgcard'+(g.hidden?' sghid':'')+'">'+sgForm(g)+'<div style="margin-top:10px"><b style="font-size:13px">People in this group</b><div>'+
+   (g.members.length?g.members.map(function(m){return '<span class="sgm">'+esc(nm[m.person]||m.person)+' <span class="cd">('+m.ids.length+' entr'+(m.ids.length===1?'y':'ies')+')</span><button type="button" title="Remove" aria-label="Remove '+esc(nm[m.person]||m.person)+'" data-sgrm="'+g.id+'|'+esc(m.person)+'">&times;</button></span>'}).join(''):'<span class="note">Nobody yet.</span>')+'</div>'+
+   '<div class="sgrow" style="margin-top:8px"><select class="admsel" data-sgp="'+g.id+'"><option value="">Add or change a person…</option>'+s.people.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join('')+'</select></div><div data-sgents="'+g.id+'"></div>'+
+   (g.reviewer?'<p class="cd" style="margin:8px 0 0">Last changed by '+esc(g.reviewer)+(g.reviewed_at?', '+esc(fmtDate(g.reviewed_at)):'')+'</p>':'')+'</div></div>'});
+ h+='<details class="sgcard"><summary><b>New group</b></summary><div style="margin-top:10px">'+sgForm({label:'human'},true)+'</div></details>';
+ return h}
+function renderAdmin(){var el=document.getElementById('adminbody');if(!el)return;
+ if(!window.PVAWS||!PVAWS.hasAdmin()){el.innerHTML='<div class="empty">The admin page works on the live site only.</div>';return}
+ if(!ADMIN){el.innerHTML='<div class="empty">Admins only. <button class="rvlink" data-go2="review">Sign in on the Review page</button> with an admin account.</div>';return}
+ var tabs=[['visitors','Visitors'],['spend','AI spending'],['groups','Position groups']];
+ var h='<div class="admtabs">'+tabs.map(function(t){return '<button data-admtab="'+t[0]+'" aria-pressed="'+(ADM.tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
+ h+='<p class="rvmsg" id="adm-msg" role="status"'+(ADM.msg?'':' hidden')+'>'+esc(ADM.msg)+'</p>';
+ h+=ADM.tab==='visitors'?admVisitors():ADM.tab==='spend'?admSpend():admGroups();
+ el.innerHTML=h}
+function sgVals(f){var v=function(n){var e=f.querySelector('[name='+n+']');return e?(e.type==='checkbox'?e.checked:e.value):''};
+ return {title:v('title'),description:v('description'),subtopic:v('subtopic'),sort:Number(v('sort'))||0,label:v('label'),hidden:v('hidden')}}
+function admIni(){var i=document.getElementById('adm-ini'),v=i?i.value.trim():getInitials();if(i&&v)setInitials(v);if(!v&&i){i.focus();i.classList.add('need')}return v}
+/* A message at the top of the page; errors don't redraw it, so whatever was typed stays. */
+function admMsg(t){ADM.msg=t;var m=document.getElementById('adm-msg');if(!m)return renderAdmin();m.textContent=t;m.hidden=!t;m.scrollIntoView({block:'nearest'})}
+async function admWrite(path,body){var ini=admIni();if(!ini){admMsg('Enter your initials first.');return false}
+ admMsg('Saving…');
+ try{await PVAWS.admin('POST',path,Object.assign({initials:ini},body))}catch(e){admMsg(e.message||'Couldn’t save.');return false}
+ await admLoad();admMsg('Saved.');return true}
+document.addEventListener('click',async function(ev){var b=ev.target.closest('[data-admtab],[data-admdays],[data-sgdel],[data-sgrm],[data-go2],[data-sgsave]');if(!b||!document.getElementById('v-admin').contains(b))return;
+ if(b.dataset.go2){go(b.dataset.go2);return}
+ if(b.dataset.admtab){ADM.tab=b.dataset.admtab;ADM.msg='';renderAdmin();admLoad();return}
+ if(b.dataset.admdays){ADM.days=Number(b.dataset.admdays);ADM.stats=null;renderAdmin();admLoad();return}
+ if(b.dataset.sgdel){if(confirmDel(b))await admWrite('/stances/delete',{id:Number(b.dataset.sgdel)});return}
+ if(b.dataset.sgrm){var p=b.dataset.sgrm.split('|');await admWrite('/stances/member/remove',{group_id:Number(p[0]),person_id:p[1]});return}
+ if(b.dataset.sgsave){var gid=b.dataset.sgsave,box=document.querySelector('[data-sgents="'+gid+'"]'),sel=document.querySelector('[data-sgp="'+gid+'"]');
+  var ids=[].map.call(box.querySelectorAll('input:checked'),function(i){return Number(i.value)});
+  await admWrite('/stances/member',{group_id:Number(gid),person_id:sel.value,entry_ids:ids})}});
+/* Deleting asks for a second click instead of a browser dialog. */
+function confirmDel(b){if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Click again to delete';setTimeout(function(){if(b.isConnected){delete b.dataset.sure;b.textContent='Delete group'}},4000);return false}
+document.addEventListener('submit',async function(ev){var f=ev.target.closest&&ev.target.closest('form[data-sg]');if(!f)return;ev.preventDefault();
+ var g=sgVals(f),id=f.dataset.sg;if(id==='new')g.topic_key=ADM.topic;else g.id=Number(id);
+ await admWrite('/stances/save',{group:g})});
+document.addEventListener('change',async function(ev){var t=ev.target;
+ if(t.id==='sg-topic'){ADM.topic=t.value;ADM.st=null;renderAdmin();admLoad();return}
+ if(t.dataset&&t.dataset.sgp!==undefined){var gid=t.dataset.sgp,box=document.querySelector('[data-sgents="'+gid+'"]');if(!t.value){box.innerHTML='';return}
+  box.innerHTML='<p class="note">Loading their entries…</p>';
+  try{var r=await PVAWS.admin('GET','/entries?topic='+encodeURIComponent(ADM.topic)+'&person='+encodeURIComponent(t.value));
+   var g=ADM.st.groups.filter(function(x){return String(x.id)===gid})[0],cur=(g.members.filter(function(m){return m.person===t.value})[0]||{ids:[]}).ids;
+   box.innerHTML=r.entries.length?'<p class="note" style="margin:6px 0">Tick the entries that place them in this group.</p><div class="sgents">'+r.entries.map(function(e){return '<label><input type="checkbox" value="'+e.id+'"'+(cur.indexOf(e.id)>-1?' checked':'')+'><span><b>'+(e.side==='said'?'Said':'Done')+'</b> '+esc(e.text)+(e.date_text?' <span class="cd">('+esc(e.date_text)+')</span>':'')+'</span></label>'}).join('')+'</div><button class="rvbtn" type="button" data-sgsave="'+gid+'">Save person</button>':'<p class="note">They have no entries on this topic.</p>'}
+  catch(e){box.innerHTML='<p class="rvmsg">'+esc(e.message||'Couldn’t load their entries.')+'</p>'}}});
 (async function initReview(){
  if(AWSED){
   try{var r=await fetch('/api/site',{credentials:'same-origin'});if(r.ok){var d=await r.json();PHOTOS=d.photos||{};REVIEWS=d.reviews||{};
    if(!document.body.classList.contains('home'))renderList()}}catch(e){}
   var f=document.querySelector('footer .fin');if(f){var a=document.createElement('a');a.href='#review';a.textContent='Editors';a.className='fedit';a.onclick=function(ev){ev.preventDefault();go('review')};f.appendChild(a)}
-  if(await PVAWS.ready())await becomeEditor();else renderReview();
+  /* Count this page view (no cookies; see /api/hit) */
+  try{fetch('/api/hit',{keepalive:true,credentials:'omit'}).catch(function(){})}catch(e){}
+  if(await PVAWS.ready())await becomeEditor();else{renderReview();renderAdmin()}
   return}
  try{if(!window.claude||!claude.use)return;
   var db=await claude.use('db');if(!db)return;DB=db;
@@ -2186,6 +2293,7 @@ document.addEventListener('click',async function(ev){
 </script>
 
 <script>(function(){function fh(){var f=document.querySelector('footer');if(f)document.documentElement.style.setProperty('--fh',f.offsetHeight+'px')}fh();window.addEventListener('resize',fh);window.addEventListener('load',fh)})();</script>
+<style id="pv-admin">.admtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 20px}.admtabs button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 13.5px var(--sans);padding:7px 14px;border-radius:999px;cursor:pointer}.admtabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.admstat{display:flex;gap:28px;flex-wrap:wrap;margin:0 0 18px}.admstat b{display:block;font:700 28px var(--sans)}.admstat span{font-size:13px;opacity:.75}.admchart{display:flex;align-items:flex-end;gap:3px;height:160px;border-bottom:1px solid var(--line);margin:8px 0 4px;overflow-x:auto}.admchart .col{flex:1 0 8px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}.admchart .bv{background:var(--tint,#e8f1eb);border-radius:3px 3px 0 0}.admchart .bu{background:var(--accent);border-radius:3px 3px 0 0;position:absolute;bottom:0;left:22%;right:22%}.admaxis{display:flex;justify-content:space-between;font-size:12px;opacity:.7;margin-bottom:14px}.admkey{display:flex;gap:16px;font-size:13px;margin:4px 0 12px}.admkey i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}.admtable{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 22px}.admtable th,.admtable td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.admtable td.n,.admtable th.n{text-align:right;font-variant-numeric:tabular-nums}.admbar{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 4px;max-width:420px}.admbar i{display:block;height:100%;background:var(--accent)}.admbar.over i{background:#B3261E}.sgcard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 14px;background:var(--surface)}.sgcard form{display:grid;gap:8px}.sgcard label{display:grid;gap:3px;font-size:13px;font-weight:600}.sgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.sgcard input[type=text],.sgcard input[type=number],.sgcard textarea,.sgcard select,.admsel{font:inherit;font-weight:400;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}.sgm{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:3px 6px 3px 0;font-size:13px}.sgm button{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;color:inherit}.sgents{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0}.sgents label{display:flex;gap:8px;font-weight:400;align-items:flex-start;padding:3px 0}.sghid{opacity:.6}</style>
 <style id="pv-edit">.signin{max-width:420px}.signin form{display:grid;gap:12px;margin:12px 0}.signin label{display:grid;gap:4px;font-weight:600;font-size:14px}.signin input{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.fin .fedit{color:inherit;opacity:.7;font-size:13px}</style>
 <style id="pv-steps">.gtopbar{display:flex;justify-content:flex-end;margin:0 0 6px}.gseeall{font-weight:600}.gcrumbs .gseeall{margin-left:auto}.gcrumbs .gseeall+.gchange{margin-left:8px}</style>
 <style id="pv-compact">

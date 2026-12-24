@@ -102,3 +102,45 @@ def test_page_gets_edit_settings():
         add_edit(out, cfg)
     with pytest.raises(ValueError):
         add_edit("<head></head>", {**cfg, "clientId": ""})
+
+
+def hit(ua="Mozilla/5.0 (Macintosh) Safari/605", ip="203.0.113.9:4431"):
+    return {"rawPath": "/api/hit", "requestContext": {"http": {"method": "GET"}},
+            "headers": {"user-agent": ua, "cloudfront-viewer-address": ip}}
+
+
+def test_visits_are_counted_without_storing_who(eh):
+    for _ in range(3):
+        assert eh.hit_handler(hit())["statusCode"] == 204                    # same visitor, 3 page loads
+    eh.hit_handler(hit(ip="198.51.100.7:1000"))                               # a second visitor
+    eh.hit_handler(hit(ua="Googlebot/2.1"))                                   # robots aren't counted
+    eh.hit_handler(hit(ua=""))
+    days = json.loads(eh.admin_handler(ev("GET", "/stats", who="admin") | {"queryStringParameters": {"days": "7"}})["body"])["days"]
+    assert len(days) == 7 and days[-1]["views"] == 4 and days[-1]["visitors"] == 2 and days[0]["views"] == 0
+    seen = boto3.resource("dynamodb").Table("t").scan()["Items"]
+    assert not any("203.0.113.9" in json.dumps(i, default=str) for i in seen)  # only hashes, which expire
+    assert all("ttl" in i for i in seen if i["pk"].startswith(("SEEN#", "SALT")))
+
+
+def test_admin_routes(eh, monkeypatch):
+    calls = []
+
+    def fake_db(op, **kw):
+        calls.append((op, kw))
+        if op == "save_group" and "party" in str(kw):
+            return {"ok": False, "error": "Title: label names a party or ideology."}
+        return {"ok": True, "result": {"id": 7, "month_usd": 1.5} if op != "stances" else {"groups": []}}
+    monkeypatch.setattr(eh, "_db", fake_db)
+    assert json.loads(eh.admin_handler(ev("GET", "/me", who="a"))["body"]) == {"admin": True}
+    assert json.loads(eh.admin_handler(ev("GET", "/spend", who="a"))["body"])["month_usd"] == 1.5
+    r = eh.admin_handler(ev("POST", "/stances/save", {"group": {"title": "Cap interest rates", "topic_key": "economy"}}, "a"))
+    assert r["statusCode"] == 400                                              # initials required
+    r = eh.admin_handler(ev("POST", "/stances/save", {"initials": "ab", "group": {"title": "Cap interest rates"}}, "a"))
+    assert r["statusCode"] == 200 and calls[-1] == ("save_group", {"reviewer": "AB", "group": {"title": "Cap interest rates"}})
+    r = eh.admin_handler(ev("POST", "/stances/save", {"initials": "ab", "group": {"title": "The party plan"}}, "a"))
+    assert r["statusCode"] == 400 and "party" in json.loads(r["body"])["error"]
+    eh.admin_handler(ev("POST", "/stances/member", {"initials": "ab", "group_id": 7, "person_id": "aoc", "entry_ids": [1]}, "a"))
+    assert calls[-1][0] == "set_member" and calls[-1][1]["entry_ids"] == [1]
+    audit = json.loads(eh.editor_handler(ev("GET", "/audit", who="ed"))["body"])["audit"]
+    assert [a["action"] for a in audit][:2] == ["stance group: set member", "stance group: save group"]
+    assert eh.admin_handler(ev("POST", "/nope", {}, "a"))["statusCode"] == 404
