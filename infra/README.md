@@ -41,9 +41,15 @@ mean it, run the workflow by hand from the Actions tab with **Allow changes that
 `cdk.context.json` pins the network's availability zones (us-east-1a and us-east-1b are used), so every deploy builds
 the same network.
 
-## Everyday operations (AWS CloudShell)
+## Everyday operations
 
-Open the AWS console in **us-east-1**, click the CloudShell icon (`>_`), then:
+**Running a job:** in GitHub, go to **Actions → Run a job → Run workflow** and pick `last`, `daily`, `daily-full`,
+`weekly`, `refresh` or `test-alert`. The run shows the job's log, with its end on the run's summary page. You can
+also ask Claude to run one. The log is public, like every Actions log here (the jobs never print secrets). Only
+`main` can run jobs, through the role `politiviews-github-jobs`, which can only start the jobs and read their logs.
+
+**In AWS CloudShell** (needed for `setup` and for managing editors and admins), open the AWS console in **us-east-1**,
+click the CloudShell icon (`>_`), then:
 
 ```bash
 cd ~/politiviews && git pull        # first time: chmod go-w ~ && git clone https://github.com/aryagpta21-spec/politiviews.git

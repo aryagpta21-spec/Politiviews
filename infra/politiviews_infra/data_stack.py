@@ -56,7 +56,7 @@ BOOT = (
 
 
 class DataStack(cdk.Stack):
-    def __init__(self, scope: Construct, cid: str, *, repo_tarball: str, **kw):
+    def __init__(self, scope: Construct, cid: str, *, repo_tarball: str, github_subject: str = "", **kw):
         super().__init__(scope, cid, **kw)
 
         self.vpc = ec2.Vpc(
@@ -149,6 +149,35 @@ class DataStack(cdk.Stack):
                 target=targets.EcsRunFargateTask(
                     cluster=jobs, task_definition=td, assign_public_ip=True, security_groups=[jobs_sg],
                     vpc_subnets=public, retry_attempts=0))
+
+        # ---------- running jobs from GitHub (the "Run a job" workflow) ----------
+        # Only workflow jobs in the production GitHub environment (main branch) can use this role. It can start the
+        # nightly and weekly tasks, see whether they finished, and read their logs: nothing else.
+        if github_subject:
+            from .github_stack import github_provider_arn
+            runner = iam.Role(
+                self, "GitHubJobs", role_name="politiviews-github-jobs", max_session_duration=cdk.Duration.hours(3),
+                description="GitHub Actions (production environment): start PolitiViews jobs and read their logs",
+                assumed_by=iam.WebIdentityPrincipal(github_provider_arn(self), {"StringEquals": {
+                    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                    "token.actions.githubusercontent.com:sub": f"{github_subject}:environment:production"}}))
+            runner.add_to_policy(iam.PolicyStatement(
+                actions=["cloudformation:DescribeStacks"], resources=[stack.stack_id]))
+            runner.add_to_policy(iam.PolicyStatement(
+                actions=["ecs:RunTask"],
+                resources=[f"arn:{stack.partition}:ecs:{stack.region}:{stack.account}:task-definition/{td.family}:*"
+                           for td in (daily, weekly)],
+                conditions={"ArnEquals": {"ecs:cluster": jobs.cluster_arn}}))
+            runner.add_to_policy(iam.PolicyStatement(
+                actions=["ecs:DescribeTasks"],
+                resources=[f"arn:{stack.partition}:ecs:{stack.region}:{stack.account}:task/{jobs.cluster_name}/*"]))
+            runner.add_to_policy(iam.PolicyStatement(
+                actions=["iam:PassRole"],
+                resources=[r.role_arn for td in (daily, weekly) for r in (td.task_role, td.execution_role)],
+                conditions={"StringEquals": {"iam:PassedToService": "ecs-tasks.amazonaws.com"}}))
+            runner.add_to_policy(iam.PolicyStatement(
+                actions=["logs:DescribeLogStreams", "logs:GetLogEvents", "logs:FilterLogEvents"],
+                resources=[log_group.log_group_arn, f"{log_group.log_group_arn}:*"]))
 
         # ---------- failure alerts ----------
         alerts = sns.Topic(self, "JobAlerts", display_name="PolitiViews jobs")
