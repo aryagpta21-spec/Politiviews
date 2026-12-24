@@ -25,3 +25,22 @@ jobs:
         run: node --check site/pv-aws.js
       - name: Shell scripts
         run: shellcheck infra/run-job.sh infra/jobs/migrate.sh infra/add-editor.sh
+
+  cdk-synth:
+    # Builds the AWS templates without touching AWS, so a broken infrastructure change fails here, not after merging.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: cdk synth
+        working-directory: infra
+        # No AWS account or credentials: synth then skips account lookups and doesn't contact AWS.
+        run: |
+          pip install -r requirements.txt
+          npx --yes aws-cdk@2 synth --quiet

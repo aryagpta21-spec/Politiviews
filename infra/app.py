@@ -19,6 +19,7 @@ import os
 import aws_cdk as cdk
 
 from politiviews_infra.data_stack import DataStack
+from politiviews_infra.deployer_stack import DeployerStack
 from politiviews_infra.github_stack import GitHubOidcStack
 from politiviews_infra.site_stack import SiteStack
 
@@ -45,6 +46,12 @@ tags = {"project": "politiviews"}
 github = GitHubOidcStack(app, "PolitiViews-GitHub", env=env,
                          description="PolitiViews: lets GitHub Actions sign in to this AWS account without stored keys"
                          ) if create_oidc else None
+
+# Lets the "Deploy infrastructure" GitHub workflow run cdk deploy (main branch only).
+deployer = DeployerStack(app, "PolitiViews-Deployer", env=env, github_subject=subject,
+                         description="PolitiViews: lets GitHub Actions deploy this CDK app from the main branch")
+if github:
+    deployer.add_stack_dependency(github)
 
 # The database and the jobs. Termination protection: deleting this stack needs a deliberate extra step.
 repo_name = subject.split("/")[1].split("@")[0] if "/" in subject else "Politiviews"
