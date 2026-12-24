@@ -81,9 +81,8 @@ The Claude-hosted PolitiViews artifact is only a sketchpad for trying ideas. It 
 |---|---|
 | `site/template.html` | The whole page: layout, search, views, editor tools. It also holds a data snapshot the sketchpad uses; deploys strip it out |
 | `site/pv-aws.js` | Browser side of flags and editor sign-in (Cognito, request signing) |
-| `site/said-more.js`, `site/stances-more.js` | Extra quotes and position groups the page merges in |
 | `pipeline/politiviews/` | Data collection: `daily.py` (nightly), `said.py` (weekly), `actions.py`, `bulkcache.py`, `summarize.py`, `stances.py`, `glossary.py`; `export_site.py` builds what the API serves |
-| `db/` | Schema and seed data (people, offices, topics, glossary) |
+| `db/` | Schema and seed data (people, offices, topics, glossary); `db/extras/` holds quotes and position groups imported once (`politiviews.import_extras`) |
 | `infra/` | AWS CDK app (`politiviews_infra/`), read API and admin database access (`api/`), flag, editor, admin and visitor functions (`edit/`), job runner (`jobs/run.py`), CloudShell helpers (`run-job.sh`, `add-editor.sh`, `add-admin.sh`) |
 | `.github/workflows/` | `tests.yml`, `deploy-site.yml`, `deploy-infra.yml` |
 | `SAID.md` | How "Said" quotes are collected |

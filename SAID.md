@@ -6,7 +6,6 @@ One command collects quotes for everyone on every topic:
     python -m politiviews.said                 # everyone, saves to the database
     python -m politiviews.said --people r,d    # just some people
     python -m politiviews.said --no-ai         # rules only, no AI cost
-    python -m politiviews.said --no-db --out ../site/said-more.js   # no database: write the site add-on file
 
 On AWS it runs by itself every Monday at 09:41 UTC (the weekly Fargate job), or any time with
 `infra/run-job.sh weekly` in CloudShell. Changes to this code reach the job once merged: it downloads `main` when it starts.

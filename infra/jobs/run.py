@@ -261,6 +261,7 @@ def main():
             raise SystemExit("The database already has tables; setup only fills an empty one.")
         run_pipeline(["politiviews.seed"], url)
         run_pipeline(["politiviews.import_site", str(ROOT / "site" / "template.html")], url)
+        run_pipeline(["politiviews.import_extras"], url)
         ensure_api_user(url)
         refresh()
     elif job in ("daily", "weekly"):
