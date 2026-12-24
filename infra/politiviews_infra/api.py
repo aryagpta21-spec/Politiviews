@@ -1,7 +1,7 @@
 """The read API: one Lambda function behind CloudFront at /api/*.
 
 - Packaged on the machine running `cdk deploy` with pip (no Docker needed, so it works in AWS CloudShell).
-  The code is infra/api/handler.py plus the pipeline package, so the API builds data exactly like the nightly export.
+  The code is infra/api/handler.py and admin_db.py plus the few pipeline modules they use (PIPELINE_MODULES).
 - Its function URL requires AWS sign-in (AWS_IAM). Only this stack's CloudFront distribution signs requests to it,
   through Origin Access Control, so nobody can call the function directly.
 - It runs in the data stack's private subnets and logs in to Aurora as a read-only user with IAM (no password).
@@ -19,6 +19,9 @@ from constructs import Construct
 REPO = Path(__file__).resolve().parents[2]
 API_SRC = REPO / "infra" / "api"
 PIPELINE_PKG = REPO / "pipeline" / "politiviews"
+# Only the pipeline modules the read API and the admin database function use. Keeping the package this small means
+# a change to the rest of the pipeline (the jobs' code) doesn't change these functions or need a deploy.
+PIPELINE_MODULES = ("__init__.py", "store.py", "export_site.py", "settings.py", "stances.py")
 # typing-extensions is listed on purpose: psycopg only asks for it on Python < 3.13, and pip judges that by the Python
 # doing the packaging, not Lambda's 3.12, so it gets left out when packaging on a newer Python.
 PACKAGES = ["psycopg[binary]>=3.1,<4", "typing-extensions>=4.6", "requests>=2.31,<3"]
@@ -62,8 +65,9 @@ class _PipBundle:
         out = Path(output_dir)
         for f in ("handler.py", "admin_db.py"):
             shutil.copy2(API_SRC / f, out / f)
-        shutil.copytree(PIPELINE_PKG, out / "politiviews",
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
+        (out / "politiviews").mkdir(exist_ok=True)
+        for f in PIPELINE_MODULES:
+            shutil.copy2(PIPELINE_PKG / f, out / "politiviews" / f)
         cmd = [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-compile",
                "--target", str(out),
                "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:",
