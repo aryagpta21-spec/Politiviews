@@ -134,12 +134,14 @@ class SiteStack(cdk.Stack):
         role.add_to_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
                                                resources=[bucket.arn_for_objects("*")]))
         if prod:
-            # The one-time "Copy the database address to AWS" workflow stores GitHub's DATABASE_URL secret here,
-            # for the Supabase-to-Aurora copy. Only this one parameter, and only from main (production environment).
-            from .data_stack import SUPABASE_PARAM
+            # Two one-time workflows copy a GitHub secret into AWS without printing it: "Copy the database address
+            # to AWS" (DATABASE_URL, for the Supabase-to-Aurora copy) and "Copy the Claude API key to AWS"
+            # (ANTHROPIC_API_KEY, for the nightly AI steps). Only these two parameters, and only from main.
+            from .data_stack import ANTHROPIC_PARAM, SUPABASE_PARAM
             role.add_to_policy(iam.PolicyStatement(
                 actions=["ssm:PutParameter"],
-                resources=[f"arn:{cdk.Aws.PARTITION}:ssm:{cdk.Aws.REGION}:{cdk.Aws.ACCOUNT_ID}:parameter{SUPABASE_PARAM}"]))
+                resources=[f"arn:{cdk.Aws.PARTITION}:ssm:{cdk.Aws.REGION}:{cdk.Aws.ACCOUNT_ID}:parameter{n}"
+                           for n in (SUPABASE_PARAM, ANTHROPIC_PARAM)]))
         role.add_to_policy(iam.PolicyStatement(
             actions=["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
             resources=[f"arn:{cdk.Aws.PARTITION}:cloudfront::{cdk.Aws.ACCOUNT_ID}:distribution/{dist.distribution_id}"]))

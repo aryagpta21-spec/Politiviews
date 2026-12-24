@@ -265,14 +265,18 @@ def amendment_result(amd):
     return None
 
 
-def scan_billstatus(bulk_dir, log=print):
+def scan_billstatus(bulk_dir, log=print, only=None):
+    """only: {zip name: set of bill files} to scan just those (see bulkcache.plan); None scans everything."""
     out = []
     for zpath in sorted(Path(bulk_dir).glob("BILLSTATUS-*-*.zip")):
+        if only is not None and not only.get(zpath.name):
+            continue
+        want = None if only is None else only[zpath.name]
         congress, typ = re.match(r"BILLSTATUS-(\d+)-(\w+)\.zip", zpath.name).groups()
         z = zipfile.ZipFile(zpath)
         n0 = len(out)
         for name in z.namelist():
-            if not name.endswith(".xml"):
+            if not name.endswith(".xml") or (want is not None and name not in want):
                 continue
             try:
                 b = ET.fromstring(z.read(name)).find("bill")
@@ -487,31 +491,46 @@ def discharge_petitions(bill_titles, congresses=(116, 117, 118, 119), log=print)
 
 
 def bill_title_index(bulk_dir):
-    idx = {}
-    for zpath in Path(bulk_dir).glob("BILLSTATUS-*-*.zip"):
+    """(congress, type, number) -> title. Kept per zip in titles.json and rebuilt only for zips whose bills changed."""
+    from . import bulkcache
+    cache_path = Path(bulk_dir) / "titles.json"
+    try:
+        cache = json.loads(cache_path.read_text())
+    except (OSError, ValueError):
+        cache = {}
+    idx, fresh = {}, {}
+    for zpath in sorted(Path(bulk_dir).glob("BILLSTATUS-*-*.zip")):
         congress, typ = re.match(r"BILLSTATUS-(\d+)-(\w+)\.zip", zpath.name).groups()
-        z = zipfile.ZipFile(zpath)
-        for name in z.namelist():
-            if name.endswith(".xml"):
-                try:
-                    b = ET.fromstring(z.read(name)).find("bill")
-                except ET.ParseError:
-                    continue
-                if b is not None and _t(b, "number").isdigit():
-                    idx[(int(congress), typ, int(_t(b, "number")))] = best_title(b)
+        cid = bulkcache.content_id(bulkcache.members(zpath))
+        hit = cache.get(zpath.name)
+        if hit and hit.get("id") == cid:
+            titles = hit["titles"]
+        else:
+            titles = {}
+            z = zipfile.ZipFile(zpath)
+            for name in z.namelist():
+                if name.endswith(".xml"):
+                    try:
+                        b = ET.fromstring(z.read(name)).find("bill")
+                    except ET.ParseError:
+                        continue
+                    if b is not None and _t(b, "number").isdigit():
+                        titles[_t(b, "number")] = best_title(b)
+        fresh[zpath.name] = {"id": cid, "titles": titles}
+        for num, title in titles.items():
+            idx[(int(congress), typ, int(num))] = title
+    try:
+        cache_path.write_text(json.dumps(fresh))
+    except OSError:
+        pass
     return idx
 
 
 def download_bulk(bulk_dir, congresses=(115, 116, 117, 118, 119), types=("hr", "s", "hjres", "sjres"), log=print):
-    """Fetch the latest GovInfo bill status files (about 280 MB for 2017 onward). Safe to rerun."""
-    Path(bulk_dir).mkdir(parents=True, exist_ok=True)
-    for c in congresses:
-        for t in types:
-            url = f"https://www.govinfo.gov/bulkdata/BILLSTATUS/{c}/{t}/BILLSTATUS-{c}-{t}.zip"
-            r = S.get(url, timeout=600)
-            r.raise_for_status()
-            (Path(bulk_dir) / f"BILLSTATUS-{c}-{t}.zip").write_bytes(r.content)
-            log(f"  downloaded {c} {t}: {len(r.content) // 1_000_000} MB")
+    """Fetch the GovInfo bill status files (about 230 MB for 2017 onward), skipping any that haven't changed since
+    the last download. Safe to rerun. See bulkcache.py."""
+    from . import bulkcache
+    return bulkcache.download(bulk_dir, S, congresses, types, log=log)
 
 
 def main(argv=None):

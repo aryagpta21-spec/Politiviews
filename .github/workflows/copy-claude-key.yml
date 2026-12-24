@@ -1,0 +1,49 @@
+name: Copy the Claude API key to AWS (one time)
+
+# Stores GitHub's ANTHROPIC_API_KEY secret in AWS (SSM SecureString /politiviews/anthropic-api-key), where the nightly
+# and weekly jobs read it. The key is never printed: this repository is public and so are its Actions logs. Run it
+# from the Actions tab; it only runs on main (the production environment). Rerun it whenever you change the key.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Check the saved key works (prints only the result)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || { echo "::error::The ANTHROPIC_API_KEY secret isn't set (Settings > Secrets and variables > Actions)."; exit 1; }
+          # The key goes in a header file, not on the command line. Listing models costs nothing.
+          printf 'x-api-key: %s\nanthropic-version: 2023-06-01\n' "$ANTHROPIC_API_KEY" > "$RUNNER_TEMP/h"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H @"$RUNNER_TEMP/h" https://api.anthropic.com/v1/models || true)
+          rm -f "$RUNNER_TEMP/h"
+          case "$code" in
+            200) echo "The saved key works." ;;
+            401|403) echo "::error::Anthropic rejected the saved key (HTTP $code). Make a new key at console.anthropic.com, save it as the ANTHROPIC_API_KEY secret, and run this again."; exit 1 ;;
+            *) echo "::error::Couldn't check the key (HTTP $code). Try again in a few minutes."; exit 1 ;;
+          esac
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: politiviews-copy-claude-key-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: Store it in AWS (never printed)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          # Passed in a file, not on the command line.
+          python3 -c 'import json, os; print(json.dumps({"Name": "/politiviews/anthropic-api-key", "Type": "SecureString", "Overwrite": True, "Value": os.environ["ANTHROPIC_API_KEY"]}))' > "$RUNNER_TEMP/param.json"
+          aws ssm put-parameter --cli-input-json "file://$RUNNER_TEMP/param.json" > /dev/null
+          rm -f "$RUNNER_TEMP/param.json"
+          echo "Stored in AWS as /politiviews/anthropic-api-key. From tonight the nightly job writes summaries again."
+          echo "Spending stays capped at \$10 a month (PV_MONTHLY_BUDGET)."

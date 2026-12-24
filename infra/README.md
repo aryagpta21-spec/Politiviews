@@ -193,7 +193,9 @@ Do these in order, in CloudShell, from your `politiviews` folder. Nothing change
    ```
 
 3. **Optional: the Claude API key**, so the nightly job keeps writing summaries and position groups (without it,
-   everything else still runs). Same kind of prompt; paste a key from console.anthropic.com:
+   everything else still runs). If GitHub already has an `ANTHROPIC_API_KEY` secret, run **Actions → Copy the Claude
+   API key to AWS (one time) → Run workflow** on `main`: it checks the key works and stores it in AWS without printing
+   it. Otherwise, use a prompt in CloudShell and paste a key from console.anthropic.com:
 
    ```bash
    read -rsp 'Paste the Claude API key, then press Enter: ' PV_KEY; echo
@@ -232,6 +234,25 @@ Do these in order, in CloudShell, from your `politiviews` folder. Nothing change
    infra/run-job.sh daily
    ```
 
+### Failure emails (once)
+
+Any job that fails (nightly, weekly, or one you start), or a schedule that can't start its job, sends a message to
+an SNS topic. Subscribe your email to it. The address is kept in AWS, not in this public repository:
+
+```bash
+topic=$(aws cloudformation describe-stacks --stack-name PolitiViews-Data --query "Stacks[0].Outputs[?OutputKey=='AlertTopicArn'].OutputValue" --output text)
+read -rp 'Email for failure alerts: ' PV_EMAIL
+aws sns subscribe --topic-arn "$topic" --protocol email --notification-endpoint "$PV_EMAIL"
+```
+
+AWS emails you a link: click **Confirm subscription**. Then check it works:
+
+```bash
+infra/run-job.sh test-alert     # fails on purpose; an email arrives within a few minutes
+```
+
+A job also fails, and so emails you, if the site's API doesn't answer after the job.
+
 ### Later, once it's been running well for a couple of weeks
 
 - Remove the old address: `aws ssm delete-parameter --name /politiviews/supabase-url`
@@ -244,10 +265,20 @@ AWS jobs collected in the meantime would only be in Aurora.
 
 | Command | What it does |
 |---|---|
-| `infra/run-job.sh daily` | run the nightly update now |
+| `infra/run-job.sh last` | show the log of the most recent job (e.g. last night's), without starting one |
+| `infra/run-job.sh daily` | run the nightly update now (only changed bills are reprocessed) |
+| `infra/run-job.sh daily-full` | the same, but rescan every bill |
 | `infra/run-job.sh weekly` | collect Said quotes now |
 | `infra/run-job.sh refresh` | clear the caches and reload the API answers |
 | `infra/run-job.sh setup` | fill an **empty** Aurora from the repository, instead of copying |
+| `infra/run-job.sh test-alert` | fail on purpose, to check the failure email |
+
+**How the nightly job avoids repeat work.** The GovInfo bill files (about 230 MB) are kept in a private S3 bucket
+between runs. Each file is downloaded again only if GovInfo says it changed. Then only bills whose content changed
+since the last run are scanned: each bill's checksum is compared with the one stored in the database (table
+`bulk_processed`). Every bill is rescanned when the people tracked or the matching rules change. If nothing
+visitors would see changed, the job keeps the caches and only checks that the API answers. Details:
+`pipeline/politiviews/bulkcache.py`.
 
 Each prints the job's log when it finishes. Logs are also in CloudWatch, under the `JobLogGroup` output of
 `PolitiViews-Data`. A scheduled run that fails shows there, and in **ECS → Clusters → (the jobs cluster) → Tasks
@@ -303,6 +334,10 @@ The format is `repo:OWNER@OWNER_ID/REPO@REPO_ID`. To find the numbers for anothe
 `staging` or `production`. After changing `cdk.json`, run `npx aws-cdk@2 deploy --all` again.
 
 ## Everyday use
+
+**Every change goes through GitHub** (see CONTRIBUTING.md): the site, `infra/`, the jobs and the data, on a branch
+with a pull request. Don't change AWS resources in the console, and don't treat the Claude-hosted artifact as the
+site: it is only a sketchpad.
 
 - **Preview a change:** push a branch with a pull request. The staging deploy comments on the pull request with
   the results and the address.
