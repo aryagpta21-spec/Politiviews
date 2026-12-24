@@ -55,14 +55,18 @@ def clean(t):
 
 
 # ---------- official text ----------
-def crs_index(bulk_dir):
-    """(congress, type, number) -> (title, full CRS summary text) for every bill with a summary."""
+def crs_index(bulk_dir, want=None):
+    """(congress, type, number) -> (title, full CRS summary text) for every bill with a summary.
+    want: a set of (congress, type, number) to read only those bills (much faster); None reads all."""
     idx = {}
+    names = None if want is None else {f"BILLSTATUS-{c}{t}{n}.xml" for c, t, n in want}
     for zpath in Path(bulk_dir).glob("BILLSTATUS-*-*.zip"):
         congress, typ = re.match(r"BILLSTATUS-(\d+)-(\w+)\.zip", zpath.name).groups()
+        if want is not None and not any(c == int(congress) and t == typ for c, t, _ in want):
+            continue
         z = zipfile.ZipFile(zpath)
         for name in z.namelist():
-            if not name.endswith(".xml"):
+            if not name.endswith(".xml") or (names is not None and name not in names):
                 continue
             data = z.read(name)
             b = ET.fromstring(data).find("bill")

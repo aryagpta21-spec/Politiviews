@@ -140,6 +140,15 @@ def inject(template, C, DATA, STANCES=None, GLOSS=None):
     return "\n".join(page)
 
 
+def fingerprint(con):
+    """A short hash of everything the read API serves. Equal before and after a job means visitors would see no
+    change, so the job can leave the CloudFront caches alone."""
+    import hashlib
+    C, DATA, STANCES = build(con)
+    body = json.dumps([C, DATA, STANCES, load_glossary(con)], sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(body.encode()).hexdigest()[:16]
+
+
 def export(con, template, out_dir):
     C, DATA, STANCES = build(con)
     GLOSS = load_glossary(con)
@@ -155,6 +164,10 @@ def export(con, template, out_dir):
 
 
 def main():
+    import sys
+    if sys.argv[1:] == ["--fingerprint"]:
+        print(fingerprint(store.connect()))
+        return
     root = Path(__file__).resolve().parents[2]
     print(export(store.connect(), root / "site" / "template.html", root / "site"))
 

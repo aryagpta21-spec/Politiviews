@@ -1,15 +1,21 @@
 """Run a PolitiViews job on AWS Fargate (the container downloads this repository and runs this file).
 
   python infra/jobs/run.py daily     the nightly update (same as GitHub's daily.yml), then refresh the sites
+                                     (extra arguments go to politiviews.daily, e.g. --full-scan)
   python infra/jobs/run.py weekly    collect Said quotes (same as said.yml), then refresh the sites
   python infra/jobs/run.py setup     fill an empty database from db/ and site/template.html (instead of copying)
   python infra/jobs/run.py refresh   clear the sites' CloudFront caches and load every API answer once
+  python infra/jobs/run.py test-alert   fail on purpose (checks the failure email)
 
 Settings (from the task definition):
   DB_SECRET            Aurora admin login, JSON from Secrets Manager (host, port, username, password, dbname)
   PV_ANTHROPIC_PARAM   SSM SecureString with the Claude API key (optional)
   PV_SITES_PATH        SSM path where each site stack wrote distribution-id and url
   PV_API_DB_USER       the read API's database login (IAM, read-only)
+  PV_CACHE_BUCKET      S3 bucket that keeps the GovInfo bill files between nightly runs (optional)
+
+A job exits with an error (so the failure email goes out) if any step fails, including a site whose API doesn't
+answer after the refresh. When a job changed nothing visitors would see, the caches are kept and only checked.
 For local tests, DATABASE_URL can be set instead of DB_SECRET.
 """
 import json
@@ -106,6 +112,66 @@ def run_pipeline(args, url):
     subprocess.run([sys.executable, "-m", *args], cwd=PIPELINE, env=env_for_pipeline(url), check=True)
 
 
+BULK = PIPELINE.parent / "data" / "billstatus"
+CACHE_PREFIX = "billstatus/"
+
+
+def cache_get():
+    """Bring last run's bill files back from S3, so unchanged ones aren't downloaded again. Returns what was there."""
+    bucket = os.environ.get("PV_CACHE_BUCKET")
+    if not bucket:
+        return {}
+    import boto3
+    s3, have = boto3.client("s3"), {}
+    BULK.mkdir(parents=True, exist_ok=True)
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=CACHE_PREFIX):
+        for o in page.get("Contents", []):
+            name = o["Key"][len(CACHE_PREFIX):]
+            if name and "/" not in name:
+                s3.download_file(bucket, o["Key"], str(BULK / name))
+                have[name] = o["Size"]
+    import hashlib
+    (BULK / ".sent.json").write_text(json.dumps(
+        {n: hashlib.md5((BULK / n).read_bytes()).hexdigest() for n in have}))
+    log(f"bill files from the cache: {len(have)} ({sum(have.values()) // 1_000_000} MB)")
+    return have
+
+
+def cache_put(before):
+    """Save new or changed bill files for the next run (runs even if the job failed, so downloads aren't wasted)."""
+    bucket = os.environ.get("PV_CACHE_BUCKET")
+    if not bucket or not BULK.exists():
+        return
+    import hashlib
+    import boto3
+    s3, sent = boto3.client("s3"), 0
+    stamp = BULK / ".sent.json"
+    try:
+        prev = json.loads(stamp.read_text())
+    except (OSError, ValueError):
+        prev = {}
+    for f in sorted(BULK.iterdir()):
+        if f.name.startswith(".") or not f.is_file() or f.suffix == ".part":
+            continue
+        h = hashlib.md5(f.read_bytes()).hexdigest()
+        if before.get(f.name) == f.stat().st_size and prev.get(f.name) == h:
+            continue
+        s3.upload_file(str(f), bucket, CACHE_PREFIX + f.name)
+        prev[f.name], sent = h, sent + 1
+    stamp.write_text(json.dumps(prev))
+    log(f"bill files saved to the cache: {sent} new or changed")
+
+
+def site_fingerprint(url):
+    """Hash of what the read API serves (politiviews.export_site.fingerprint), or None if it can't be worked out."""
+    try:
+        r = subprocess.run([sys.executable, "-m", "politiviews.export_site", "--fingerprint"], cwd=PIPELINE,
+                           env={**os.environ, "DATABASE_URL": url}, capture_output=True, text=True, timeout=600)
+        return r.stdout.strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else None
+    except Exception:
+        return None
+
+
 def sites():
     """{env: {"distribution-id": ..., "url": ...}} from SSM, as written by the site stacks."""
     import boto3
@@ -129,22 +195,26 @@ def get(url, timeout=90):
         return r.status, r.read()
 
 
-def refresh():
-    """Clear each site's CloudFront cache, then load every API answer once so visitors get them from the cache."""
+def refresh(clear=True):
+    """Clear each site's CloudFront cache, then load every API answer once so visitors get them from the cache.
+    With clear=False the caches are kept and the answers are only checked. Raises if a site's API doesn't answer."""
     import boto3
     cf = boto3.client("cloudfront")
     found = sites()
     if not found:
         log("no sites registered yet; nothing to refresh")
         return
+    failed = []
     for env, s in sorted(found.items()):
         dist, base = s.get("distribution-id"), s.get("url", "").rstrip("/")
         if not dist or not base:
             continue
-        inv = cf.create_invalidation(DistributionId=dist, InvalidationBatch={
-            "Paths": {"Quantity": 1, "Items": ["/*"]}, "CallerReference": f"pv-{env}-{time.time()}"})
-        cf.get_waiter("invalidation_completed").wait(DistributionId=dist, Id=inv["Invalidation"]["Id"],
-                                                     WaiterConfig={"Delay": 10, "MaxAttempts": 60})
+        if clear:
+            inv = cf.create_invalidation(DistributionId=dist, InvalidationBatch={
+                "Paths": {"Quantity": 1, "Items": ["/*"]}, "CallerReference": f"pv-{env}-{time.time()}"})
+            cf.get_waiter("invalidation_completed").wait(DistributionId=dist, Id=inv["Invalidation"]["Id"],
+                                                         WaiterConfig={"Delay": 10, "MaxAttempts": 60})
+        done = "cache cleared" if clear else "cache kept (no new data)"
         try:
             code, body = get(f"{base}/api/people")
             ids = [p["id"] for p in json.loads(body)["people"]]
@@ -153,9 +223,14 @@ def refresh():
                 c, _ = get(f"{base}/api/person/{urllib.parse.quote(pid)}")
                 if c != 200:
                     bad.append(f"{pid}:{c}")
-            log(f"{env}: cache cleared; {len(ids)} people loaded" + (f"; problems: {bad}" if bad else ""))
+            log(f"{env}: {done}; {len(ids)} people loaded" + (f"; problems: {bad}" if bad else ""))
+            if bad or not ids:
+                failed.append(env)
         except Exception as e:
-            log(f"{env}: cache cleared, but the API didn't answer ({type(e).__name__}: {e})")
+            log(f"{env}: {done}, but the API didn't answer ({type(e).__name__}: {e})")
+            failed.append(env)
+    if failed:
+        raise SystemExit(f"The read API isn't answering on: {', '.join(failed)}. See infra/README.md, troubleshooting.")
 
 
 def main():
@@ -172,17 +247,28 @@ def main():
         if not has_tables(url):
             raise SystemExit("The database is empty. Copy the data first (infra/run-job.sh copy) or run setup.")
         ensure_api_user(url)
+        before = site_fingerprint(url)
         if job == "daily":
-            run_pipeline(["politiviews.daily", "--download"], url)
+            cached = cache_get()
+            try:
+                run_pipeline(["politiviews.daily", "--download", "--no-export", *sys.argv[2:]], url)
+            finally:
+                cache_put(cached)
         else:
-            run_pipeline(["politiviews.said"], url)
+            run_pipeline(["politiviews.said", *sys.argv[2:]], url)
         ensure_api_user(url)        # new tables get read access too
-        refresh()
+        after = site_fingerprint(url)
+        changed = before is None or after is None or before != after
+        log("visitors will see new data; clearing the caches" if changed else
+            "nothing visitors see changed; keeping the caches")
+        refresh(clear=changed)
+    elif job == "test-alert":
+        raise SystemExit("This job failed on purpose, to test the failure email. Nothing is wrong.")
     elif job == "refresh":
         ensure_api_user(url)
         refresh()
     else:
-        raise SystemExit("usage: run.py daily|weekly|setup|refresh")
+        raise SystemExit("usage: run.py daily|weekly|setup|refresh|test-alert")
     log("finished")
 
 
