@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""PolitiViews on AWS, phase 1: the website.
+"""PolitiViews on AWS (see infra/README.md).
 
 Stacks (all in us-east-1, which CloudFront certificates require):
   PolitiViews-GitHub      the account's sign-in link for GitHub Actions (one per AWS account; skipped if it exists)
-  PolitiViews-Data        VPC, Aurora Serverless v2 (0 ACU), and the nightly/weekly jobs on Fargate (phase 3)
-  PolitiViews-Staging     a private S3 bucket + CloudFront site for previews of branches
-  PolitiViews-Production  the public site
+  PolitiViews-Deployer    the role the Deploy infrastructure workflow uses to run cdk deploy (main branch only)
+  PolitiViews-Data        VPC, Aurora Serverless v2 (0 ACU), and the nightly/weekly jobs on Fargate
+  PolitiViews-Staging     staging site: S3 + CloudFront, read API, flags and editor tools
+  PolitiViews-Production  the public site, the same pieces
 
 Settings come from cdk.json "context" or -c on the command line:
   github_oidc_subject    who may deploy, as GitHub's sign-in token names the repository:

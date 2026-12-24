@@ -1,4 +1,4 @@
--- PolitiViews database (Postgres / Supabase).
+-- PolitiViews database (PostgreSQL; on AWS, Aurora Serverless v2).
 -- Built for everyone and every topic; who actually gets collected is controlled by people.active.
 -- Safe to run more than once.
 
@@ -63,7 +63,7 @@ create table if not exists sources (
   fetched_at   timestamptz not null default now(),
   sha256       text,                         -- fingerprint of the saved text
   text         text,                         -- may be null when stored in file storage instead
-  storage_path text,                         -- Supabase Storage path for large texts
+  storage_path text,                         -- path of a large text stored outside the table (unused so far)
   meta         jsonb not null default '{}'
 );
 create index if not exists sources_kind_date on sources(kind, published);
@@ -181,9 +181,9 @@ create table if not exists runs (
   stats       jsonb not null default '{}'
 );
 
--- ---------- lock tables from Supabase's public API ----------
--- The pipeline connects with the database password and is not affected. Without policies, the public
--- "anon" key used by browsers can't read or write anything here.
+-- ---------- row-level security ----------
+-- On for every table. The jobs log in as the tables' owner and are not affected; the read API's read-only login
+-- (pv_api) gets a select-only policy on each table from infra/jobs/run.py. Nobody else can read or write.
 do $$ declare t text; begin
   foreach t in array array['people','offices','topics','subtopics','topic_rules','sources','source_people','passages',
                            'passage_topics','entries','positions','summaries','search_log','jobs','ai_spend','runs'] loop

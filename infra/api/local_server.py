@@ -1,6 +1,8 @@
 """Preview the API version of the site locally: serves a folder of site files plus /api/* from handler.py.
 
-  DATABASE_URL=postgresql://... python infra/api/local_server.py 8000 public/
+  (cd pipeline && python -m politiviews.api_page ../site/template.html /tmp/site/index.html)
+  cp site/*.js site/*.jpg /tmp/site/
+  DATABASE_URL=postgresql://... python infra/api/local_server.py 8000 /tmp/site
   then open http://127.0.0.1:8000/
 
 Set PV_FAIL_API=1 to see what visitors get when the API is down.

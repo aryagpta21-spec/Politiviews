@@ -1,4 +1,4 @@
-"""PolitiViews phase 2: reader flags and editor tools, stored in DynamoDB.
+"""PolitiViews: readers' flags and editor tools, stored in DynamoDB.
 
 Three Lambda entry points (see infra/politiviews_infra/editing.py):
 

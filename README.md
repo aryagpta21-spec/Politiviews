@@ -1,0 +1,82 @@
+# PolitiViews
+
+A nonpartisan, search-first site showing what politicians **said** and what they **did**, every item linked to its
+source. Live at https://politiviews.org (staging: https://staging.politiviews.org).
+
+## How it fits together
+
+```
+                 visitors                                          editors (invite-only)
+                    │                                                     │ sign in (Cognito)
+                    ▼                                                     ▼
+   CloudFront ── /            page (S3)                    flags / editor function URLs (IAM-signed)
+     (cache)  ── /api/people, /api/person/{id}  ──▶ read API Lambda ──▶ Aurora (pv_api, read-only)
+              ── /api/site    photos, approvals ──▶ Lambda ──▶ DynamoDB ◀── flags and editor tools
+              ── /media/*     photos (S3)
+
+   Fargate jobs ── nightly 10:17 UTC: bills, votes, orders, summaries, positions, glossary ──▶ Aurora
+     (EventBridge) ── Mondays 09:41 UTC: "Said" quotes ──▶ Aurora
+                    then clear the CloudFront caches if anything changed; email on failure (SNS)
+```
+
+- **The page** is `site/template.html`, deployed to S3 behind CloudFront. Browsers load the data from the read
+  API, and CloudFront caches every answer until a job or a deploy changes something, so visitors never wait for
+  the database.
+- **The data** lives in Aurora PostgreSQL Serverless v2. It scales to zero and pauses when idle.
+- **The jobs** run on Fargate on a schedule. Each run downloads `main` from GitHub, so merged code is what runs.
+- **Readers' flags and the editor tools** (approvals, photos, flags inbox) use Cognito, Lambda function URLs and
+  DynamoDB, with an audit log.
+- **Official sources:** Congress.gov, GovInfo, the Federal Register, Senate.gov, the House Clerk and the American
+  Presidency Project. The Claude API writes plain-language summaries, groups positions and defines glossary terms,
+  capped at `PV_MONTHLY_BUDGET`.
+
+Everything in AWS is defined in `infra/` (AWS CDK) and deployed from GitHub. Details: [infra/README.md](infra/README.md).
+
+## How changes go live
+
+**Every change goes through this repository**, on a branch with a pull request (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+| You change | What happens |
+|---|---|
+| `site/` | A branch deploys to staging (the pull request gets a comment); merging deploys to production. |
+| `infra/` (AWS) | Pull requests run `cdk synth`; merging runs **Deploy infrastructure**, then redeploys both sites. |
+| `pipeline/`, `infra/jobs/` | The next job run uses it (jobs download `main`). Run one now with `infra/run-job.sh daily`. |
+| `db/` (people, topics, glossary seed) | The next nightly job applies it. |
+
+The Claude-hosted PolitiViews artifact is only a sketchpad for trying ideas. It isn't the site.
+
+## Repository map
+
+| Path | What's there |
+|---|---|
+| `site/template.html` | The whole page: layout, search, views, editor tools. It also holds a data snapshot the sketchpad uses; deploys strip it out |
+| `site/pv-aws.js` | Browser side of flags and editor sign-in (Cognito, request signing) |
+| `site/said-more.js`, `site/stances-more.js` | Extra quotes and position groups the page merges in |
+| `pipeline/politiviews/` | Data collection: `daily.py` (nightly), `said.py` (weekly), `actions.py`, `bulkcache.py`, `summarize.py`, `stances.py`, `glossary.py`; `export_site.py` builds what the API serves |
+| `db/` | Schema and seed data (people, offices, topics, glossary) |
+| `infra/` | AWS CDK app (`politiviews_infra/`), read API (`api/`), editor functions (`edit/`), job runner (`jobs/run.py`), CloudShell helpers (`run-job.sh`, `add-editor.sh`) |
+| `.github/workflows/` | `tests.yml`, `deploy-site.yml`, `deploy-infra.yml` |
+| `SAID.md` | How "Said" quotes are collected |
+
+## Common tasks
+
+- **Add or remove a person:**
+  - Add them to `db/seed.json` with `"active": true` (or set `"active": false` to stop collecting).
+  - Add their Congress IDs to `PEOPLE` in `pipeline/politiviews/actions.py`, and their sources to `SAID_SOURCES` in
+    `said.py`.
+  - Merge. The next nightly job fills them in.
+- **Run a job now, see last night's log, manage editors:** `infra/run-job.sh` and `infra/add-editor.sh` in AWS
+  CloudShell (see `infra/README.md`).
+- **Change the AI budget:** `PV_MONTHLY_BUDGET` on the job tasks in `infra/politiviews_infra/data_stack.py`.
+
+## Working locally
+
+```bash
+pip install -r requirements.txt
+export DATABASE_URL=postgresql://localhost/politiviews       # any PostgreSQL
+cd pipeline && python -m politiviews.seed                    # tables, people and topics
+python -m politiviews.import_site ../site/template.html      # the page's data snapshot, to have something to show
+python -m pytest -q tests                                    # the tests (no database needed)
+```
+
+To preview the page with the local data, see the top of `infra/api/local_server.py`.

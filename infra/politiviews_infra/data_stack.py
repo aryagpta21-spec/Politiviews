@@ -1,4 +1,4 @@
-"""PolitiViews data: the database and the jobs that fill it (phase 3).
+"""PolitiViews data: the database and the jobs that fill it.
 
 - A small VPC with public subnets (for the jobs) and private isolated subnets (for the database and the read API).
   There is no NAT gateway, which would cost more per month than everything else here combined. The jobs get a public
@@ -11,14 +11,13 @@
   infra/jobs/run.py, the same code GitHub Actions ran:
     daily   every day at 10:17 UTC   (python -m politiviews.daily --download, then refresh the sites)
     weekly  Mondays at 09:41 UTC     (python -m politiviews.said, then refresh the sites)
-  plus one-off runs with infra/run-job.sh: setup, refresh, and the one-time copy from Supabase (migrate).
+  plus one-off runs with infra/run-job.sh: setup (fill an empty database), refresh, test-alert.
 - A private S3 bucket keeps the GovInfo bill files between nightly runs, so only changed files are downloaded and
   only changed bills reprocessed (pipeline/politiviews/bulkcache.py). Reached through a free S3 gateway endpoint.
 - Failure alerts: an SNS topic gets a message when a job stops with an error or can't start, or when a schedule
   can't launch its job. Subscribe your email to it once (infra/README.md); the address isn't kept in this
   public repository.
 """
-from pathlib import Path
 
 import aws_cdk as cdk
 from aws_cdk import (
@@ -35,18 +34,14 @@ from aws_cdk import (
     aws_sns as sns,
     aws_scheduler as scheduler,
     aws_scheduler_targets as targets,
-    aws_ssm as ssm,
 )
 from constructs import Construct
 
-REPO = Path(__file__).resolve().parents[2]
 DB_NAME = "politiviews"
 API_DB_USER = "pv_api"
-SUPABASE_PARAM = "/politiviews/supabase-url"          # the old database's address, only for the one-time copy
 ANTHROPIC_PARAM = "/politiviews/anthropic-api-key"    # optional: without it, no new AI summaries or groups
 SITES_PATH = "/politiviews/sites"                     # each site stack writes its distribution ID and address here
 JOBS_IMAGE = "public.ecr.aws/docker/library/python:3.12-slim"
-COPY_IMAGE = "public.ecr.aws/docker/library/postgres:17"
 
 # Download the repository and run the job runner. "$0" is the job name given as the container command.
 BOOT = (
@@ -144,23 +139,6 @@ class DataStack(cdk.Stack):
         daily = job_task("Daily", "daily", use_cache=True)
         weekly = job_task("Weekly", "weekly", cpu=2048, memory=4096)
 
-        # The one-time copy from Supabase: pg_dump/psql from the official postgres image, script in infra/jobs/migrate.sh.
-        copy = ecs.FargateTaskDefinition(self, "CopyTask", cpu=1024, memory_limit_mib=2048, runtime_platform=arm)
-        supabase = ssm.StringParameter.from_secure_string_parameter_attributes(
-            self, "SupabaseUrl", parameter_name=SUPABASE_PARAM)
-        copy.add_container(
-            "copy", image=ecs.ContainerImage.from_registry(COPY_IMAGE),
-            entry_point=["sh", "-c", (REPO / "infra" / "jobs" / "migrate.sh").read_text()],
-            logging=ecs.LogDrivers.aws_logs(stream_prefix="copy", log_group=log_group),
-            environment={"PGSSLMODE": "require", "PGCONNECT_TIMEOUT": "60", "PV_API_DB_USER": API_DB_USER},
-            secrets={"SOURCE_URL": ecs.Secret.from_ssm_parameter(supabase),
-                     "PGHOST": ecs.Secret.from_secrets_manager(secret, "host"),
-                     "PGPORT": ecs.Secret.from_secrets_manager(secret, "port"),
-                     "PGUSER": ecs.Secret.from_secrets_manager(secret, "username"),
-                     "PGPASSWORD": ecs.Secret.from_secrets_manager(secret, "password"),
-                     "PGDATABASE": ecs.Secret.from_secrets_manager(secret, "dbname")},
-        )
-
         for name, td, cron in (("Daily", daily, scheduler.ScheduleExpression.cron(minute="17", hour="10")),
                                ("Weekly", weekly, scheduler.ScheduleExpression.cron(minute="41", hour="9",
                                                                                      week_day="MON"))):
@@ -210,7 +188,6 @@ class DataStack(cdk.Stack):
             "JobsCluster": jobs.cluster_name,
             "DailyTaskArn": daily.task_definition_arn,
             "WeeklyTaskArn": weekly.task_definition_arn,
-            "CopyTaskArn": copy.task_definition_arn,
             "JobsSubnets": ",".join(s.subnet_id for s in self.vpc.public_subnets),
             "JobsSecurityGroup": jobs_sg.security_group_id,
             "JobLogGroup": log_group.log_group_name,

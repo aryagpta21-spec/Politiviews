@@ -1,9 +1,9 @@
 """Run a PolitiViews job on AWS Fargate (the container downloads this repository and runs this file).
 
-  python infra/jobs/run.py daily     the nightly update (same as GitHub's daily.yml), then refresh the sites
+  python infra/jobs/run.py daily     apply db/ (schema, people, topics), run the nightly update, refresh the sites
                                      (extra arguments go to politiviews.daily, e.g. --full-scan)
-  python infra/jobs/run.py weekly    collect Said quotes (same as said.yml), then refresh the sites
-  python infra/jobs/run.py setup     fill an empty database from db/ and site/template.html (instead of copying)
+  python infra/jobs/run.py weekly    collect Said quotes, then refresh the sites
+  python infra/jobs/run.py setup     fill an empty database from db/ and the data snapshot in site/template.html
   python infra/jobs/run.py refresh   clear the sites' CloudFront caches and load every API answer once
   python infra/jobs/run.py test-alert   fail on purpose (checks the failure email)
 
@@ -71,7 +71,7 @@ grant select on all tables in schema public to {u};
 alter default privileges in schema public grant select on tables to {u};
 """
 
-# Supabase turns on row-level security for its tables; without a policy the read API would see no rows at all.
+# The tables have row-level security on; without a policy the read API would see no rows at all.
 API_POLICIES = """do $$ declare t text; begin
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
            where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relrowsecurity loop
@@ -245,13 +245,14 @@ def main():
         refresh()
     elif job in ("daily", "weekly"):
         if not has_tables(url):
-            raise SystemExit("The database is empty. Copy the data first (infra/run-job.sh copy) or run setup.")
+            raise SystemExit("The database is empty. Run setup first (infra/run-job.sh setup).")
         ensure_api_user(url)
         before = site_fingerprint(url)
         if job == "daily":
+            run_pipeline(["politiviews.seed"], url)     # db/seed.json changes merged since last night
             cached = cache_get()
             try:
-                run_pipeline(["politiviews.daily", "--download", "--no-export", *sys.argv[2:]], url)
+                run_pipeline(["politiviews.daily", "--download", *sys.argv[2:]], url)
             finally:
                 cache_put(cached)
         else:

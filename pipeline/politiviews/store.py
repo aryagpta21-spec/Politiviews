@@ -1,4 +1,4 @@
-"""Database layer for PolitiViews (Postgres / Supabase). Reads DATABASE_URL from the environment."""
+"""Database layer for PolitiViews (PostgreSQL; on AWS, Aurora). Reads DATABASE_URL from the environment."""
 import datetime as dt
 import hashlib
 import json
@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 def connect(url=None):
     url = url or os.environ.get("DATABASE_URL")
     if not url:
-        raise SystemExit("Set DATABASE_URL (the Supabase connection string) first.")
+        raise SystemExit("Set DATABASE_URL (a PostgreSQL connection string) first.")
     return psycopg.connect(url, row_factory=dict_row, autocommit=False)
 
 

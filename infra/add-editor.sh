@@ -1,5 +1,5 @@
 #!/bin/bash
-# Manage PolitiViews editors (phase 2). Run in AWS CloudShell from the repository folder:
+# Manage PolitiViews editors. Run in AWS CloudShell from the repository folder:
 #   infra/add-editor.sh production you@example.com            invite an editor (Cognito emails a temporary password)
 #   infra/add-editor.sh production you@example.com --remove   remove an editor
 #   infra/add-editor.sh production --list                     list editors

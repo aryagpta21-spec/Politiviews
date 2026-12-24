@@ -1,4 +1,4 @@
-"""Phase 2 functions (flags, editor tools, /api/site) against a stand-in DynamoDB and S3 (moto), and the page
+"""Flag and editor functions (flags, editor tools, /api/site) against a stand-in DynamoDB and S3 (moto), and the page
 settings. Skipped if moto isn't installed."""
 import json
 import sys
