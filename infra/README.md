@@ -384,6 +384,50 @@ add an authenticator app (TOTP); ask Claude to add a button for it if you want i
 Pay-per-use, so pennies at this size: DynamoDB on demand, Lambda per request, and Cognito's free tier (10,000 monthly
 active users; guests don't count). The daily flag limits keep a flood of fake flags from running up a bill.
 
+## Deploying AWS changes from GitHub
+
+Once this is set up, merging a change under `infra/` (or the pipeline code the read API uses) into `main` runs
+**Actions → Deploy infrastructure**. It does the same as `npx aws-cdk@2 deploy --all` in CloudShell, then redeploys
+staging and production so the pages pick up any new settings. The run's summary lists what changed in AWS.
+
+Safety:
+- Only `main` can deploy: the workflow runs in a GitHub environment named `infrastructure`, limited to `main`.
+- Pull requests are checked first: the Tests workflow builds the templates (`cdk synth`) on every push.
+- If a change would delete or replace something that holds data (the database, DynamoDB tables, buckets, the
+  network, editor accounts), the workflow stops before deploying. To go ahead deliberately, run it by hand with
+  **Allow changes that delete or replace...** ticked.
+- Optional extra gate: on the `infrastructure` environment, add yourself under **Required reviewers**. Then each run
+  waits for your click before it deploys.
+
+### Set it up (once)
+
+1. **Create the deploy role** with one last deploy from CloudShell:
+
+   ```bash
+   cd ~/politiviews && git pull && cd infra && . .venv/bin/activate && npx aws-cdk@2 deploy --all
+   ```
+
+2. **Save CloudShell's cached account details in the repository**, so GitHub builds exactly what CloudShell built
+   (it holds your account's availability zones, nothing secret):
+
+   ```bash
+   cat cdk.context.json
+   ```
+
+   Ask Claude to add it to `infra/cdk.context.json` in a pull request (or add it yourself). If it prints `{}`, skip
+   this step.
+
+3. **Create the GitHub environment:** **Settings → Environments → New environment**, name it `infrastructure`.
+   - Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
+   - Under **Environment variables**, add `CDK_ROLE_ARN` with the value
+     `arn:aws:iam::442707444240:role/politiviews-github-cdk-deploy` (the `CdkRoleArn` output of the deploy in step 1).
+
+4. **Try it:** **Actions → Deploy infrastructure → Run workflow** on `main`. With nothing changed, it should report
+   no differences, deploy nothing new, and redeploy both sites.
+
+From then on, CloudShell is only needed for running jobs by hand (`infra/run-job.sh`) and managing editors
+(`infra/add-editor.sh`).
+
 ## Everyday use
 
 **Every change goes through GitHub** (see CONTRIBUTING.md): the site, `infra/`, the jobs and the data, on a branch

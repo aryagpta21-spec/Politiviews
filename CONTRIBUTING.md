@@ -6,7 +6,7 @@
 | To change... | Do this | Not this |
 |---|---|---|
 | The site (layout, text, features) | Edit `site/template.html` on a branch and open a pull request | Edit the Claude-hosted PolitiViews artifact and expect the site to change |
-| AWS (servers, database, schedules, alerts) | Edit the CDK code in `infra/`, merge, then `npx aws-cdk@2 deploy --all` | Click changes in the AWS console |
+| AWS (servers, database, schedules, alerts) | Edit the CDK code in `infra/` and merge; the Deploy infrastructure workflow deploys it | Click changes in the AWS console |
 | The nightly and weekly jobs | Edit `pipeline/` or `infra/jobs/` and merge (each job downloads `main` when it starts) | Change code on a server |
 | The data | Change what the jobs collect, or the seed files in `db/`, and merge | Edit database rows by hand |
 | Secrets (database address, Claude API key) | Store them as GitHub secrets or in AWS, typed in by you | Put them in a file, a pull request, a chat or a log |
@@ -17,8 +17,8 @@
 2. **Pull request.** Open a pull request. The tests run on it automatically.
 3. **Preview on staging.** Run **Actions → Deploy site to AWS** on the branch, choosing *staging*. The pull request
    gets a comment with the link to https://staging.politiviews.org.
-4. **Merge.** Merging into `main` deploys the site to production. Changes in `infra/` also need
-   `npx aws-cdk@2 deploy --all` in CloudShell.
+4. **Merge.** Merging into `main` deploys the site to production. Changes in `infra/` are deployed to AWS by the
+   Deploy infrastructure workflow, which then redeploys both sites.
 
 ## The Claude-hosted copy
 

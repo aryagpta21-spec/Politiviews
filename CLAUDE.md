@@ -6,7 +6,7 @@ request. The owner merges.
 - **Site changes** go in `site/template.html`. The Claude-hosted PolitiViews artifact is only a sketchpad. If you
   change the artifact, make the same change in `site/template.html` in a pull request, and tell the user that the
   live site changes only after it merges.
-- **AWS changes** go in `infra/` (CDK). Don't tell the user to change AWS resources in the console. The exceptions
+- **AWS changes** go in `infra/` (CDK). Merging deploys them (Deploy infrastructure workflow). Don't tell the user to change AWS resources in the console. The exceptions
   are one-time steps that infra/README.md describes, such as subscribing an email to the alerts.
 - **Job changes** go in `pipeline/` and `infra/jobs/`. The jobs download `main` each time they run.
 - **Never** put passwords, keys, tokens or connection strings in the repository, a pull request, a workflow log or the

@@ -1,0 +1,112 @@
+name: Deploy infrastructure
+
+# Runs `cdk deploy --all` when AWS code changes on main, then redeploys both sites so they pick up any new settings.
+# The same as running `npx aws-cdk@2 deploy --all` in CloudShell. Pull requests get the build checked by the
+# Tests workflow (cdk synth); merging is the approval. You can also run it by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - "!infra/README.md"
+      - "!infra/*.sh"
+      - "!infra/jobs/**"          # the jobs download main when they start; nothing to deploy
+      - "pipeline/politiviews/**" # bundled into the read API
+      - ".github/workflows/deploy-infra.yml"
+  workflow_dispatch:
+    inputs:
+      allow_replacing_data:
+        description: Allow changes that delete or replace the database, tables, buckets, VPC or editor accounts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write   # passed on to the site deploys
+
+concurrency:
+  group: deploy-infra
+  cancel-in-progress: false
+
+jobs:
+  cdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: infrastructure
+    steps:
+      - name: Check that the deploy role is set up
+        id: ready
+        env:
+          CDK_ROLE_ARN: ${{ vars.CDK_ROLE_ARN }}
+        run: |
+          if [ -z "$CDK_ROLE_ARN" ]; then
+            echo "::error::Set the CDK_ROLE_ARN variable on the 'infrastructure' environment first. See infra/README.md, 'Deploying AWS changes from GitHub'."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the CDK app's packages
+        working-directory: infra
+        run: pip install -r requirements.txt
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.CDK_ROLE_ARN }}
+          role-session-name: politiviews-cdk-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: What will change
+        working-directory: infra
+        run: |
+          set -o pipefail
+          npx --yes aws-cdk@2 diff --all --no-color 2>&1 | tee "$RUNNER_TEMP/diff.txt"
+          {
+            echo "## What changed in AWS"
+            echo '```'
+            head -c 60000 "$RUNNER_TEMP/diff.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop if data would be deleted or replaced
+        env:
+          ALLOW: ${{ inputs.allow_replacing_data || false }}
+        run: |
+          # A safety net: CloudFormation replaces some resources by deleting them. For these, that would lose data
+          # (the database, DynamoDB tables, buckets, editor accounts) or rebuild the network the database lives in.
+          risky='AWS::(RDS::DBCluster|RDS::DBInstance|DynamoDB::Table|DynamoDB::GlobalTable|S3::Bucket|EC2::VPC|EC2::Subnet|Cognito::UserPool|Cognito::IdentityPool|SecretsManager::Secret)'
+          hits=$(grep -E "^\[(-|~)\] $risky " "$RUNNER_TEMP/diff.txt" | grep -E '^\[-\]|replace' || true)
+          if [ -n "$hits" ]; then
+            echo "$hits"
+            if [ "$ALLOW" = "true" ]; then
+              echo "::warning::Deleting or replacing data resources, as allowed for this run."
+            else
+              echo "::error::This change would delete or replace resources that hold data (listed above), so nothing was deployed. If that's really intended, run this workflow by hand with 'Allow changes that delete or replace...' ticked."
+              exit 1
+            fi
+          fi
+
+      - name: Deploy
+        working-directory: infra
+        run: npx --yes aws-cdk@2 deploy --all --require-approval never --ci --no-color --progress events
+
+  staging-site:
+    needs: cdk
+    uses: ./.github/workflows/deploy-site.yml
+    with:
+      target: staging
+
+  production-site:
+    needs: staging-site
+    uses: ./.github/workflows/deploy-site.yml
+    with:
+      target: production
