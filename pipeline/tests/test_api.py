@@ -128,7 +128,7 @@ def test_job_refuses_unknown(monkeypatch):
 def test_quote_cleanup_matches_the_old_page():
     from politiviews.export_site import clean_quote, not_a_quote
     from politiviews.import_extras import grams, similar
-    assert clean_quote("MR. SMITH. We will act. (Applause.) Now.") == "We will act. Now."
+    assert clean_quote("Mr. SMITH. We will act. (Applause.) Now.") == "We will act. Now."
     assert not_a_quote("Text of a Letter to the Speaker") and not_a_quote("Fact sheet: Tariffs")
     assert not not_a_quote("We will act.")
     a = grams("We are going to fix our roads, our bridges and our airports this year.")
