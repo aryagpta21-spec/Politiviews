@@ -1,0 +1,64 @@
+name: Run a job
+
+# Starts one of the AWS jobs now and shows its log here: the same as infra/run-job.sh in CloudShell.
+# Actions tab > Run a job > Run workflow, then pick the job. Claude can also start this for you.
+# The log is public, like every Actions log of this public repository; the jobs never print secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Which job
+        type: choice
+        options:
+          - last         # show the most recent job's log (such as last night's) without starting one
+          - daily        # the nightly update, now (only changed bills are reprocessed)
+          - daily-full   # the same, rescanning every bill
+          - weekly       # collect Said quotes
+          - refresh      # clear both sites' caches and reload every API answer
+          - test-alert   # fail on purpose, to check the failure email
+        default: last
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: run-job
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the jobs role
+        id: role
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          account=$(echo "$AWS_ROLE_ARN" | cut -d: -f5)
+          [ -n "$account" ] || { echo "::error::The production environment has no AWS_ROLE_ARN variable."; exit 1; }
+          echo "arn=arn:aws:iam::${account}:role/politiviews-github-jobs" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ steps.role.outputs.arn }}
+          role-session-name: politiviews-job-${{ github.run_id }}
+          role-duration-seconds: 10800
+          aws-region: us-east-1
+
+      - name: Run '${{ inputs.job }}'
+        env:
+          JOB: ${{ inputs.job }}
+        run: |
+          set -o pipefail
+          infra/run-job.sh "$JOB" 2>&1 | tee "$RUNNER_TEMP/job.log"
+          {
+            echo "## $JOB"
+            echo '```'
+            tail -n 60 "$RUNNER_TEMP/job.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

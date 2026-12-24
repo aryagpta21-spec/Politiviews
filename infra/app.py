@@ -59,6 +59,7 @@ repo_name = subject.split("/")[1].split("@")[0] if "/" in subject else "Politivi
 owner = subject.split(":")[1].split("@")[0] if ":" in subject else "aryagpta21-spec"
 tarball = ctx("jobs_tarball", f"https://codeload.github.com/{owner}/{repo_name}/tar.gz/refs/heads/main")
 data = DataStack(app, "PolitiViews-Data", env=env, repo_tarball=tarball, termination_protection=True,
+                 github_subject=subject,
                  description="PolitiViews database (Aurora Serverless v2) and nightly/weekly jobs (Fargate)")
 
 for env_name, gh_env, names in (

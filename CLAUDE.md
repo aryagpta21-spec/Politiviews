@@ -8,7 +8,9 @@ request. The owner merges.
   live site changes only after it merges.
 - **AWS changes** go in `infra/` (CDK). Merging deploys them (Deploy infrastructure workflow). Don't tell the user to change AWS resources in the console. The exceptions
   are one-time steps that infra/README.md describes, such as subscribing an email to the alerts.
-- **Job changes** go in `pipeline/` and `infra/jobs/`. The jobs download `main` each time they run.
+- **Job changes** go in `pipeline/` and `infra/jobs/`. The jobs download `main` each time they run. To run a job now
+  (or read the last one's log), start the **Run a job** workflow (`run-job.yml`) and read its log; don't send the user
+  to CloudShell for that.
 - **Never** put passwords, keys, tokens or connection strings in the repository, a pull request, a workflow log or the
   chat. The repository and its Actions logs are public. Secrets live in AWS (SSM SecureString or Secrets Manager);
   the owner types them in at a hidden CloudShell prompt (`read -rsp`), as infra/README.md shows.
