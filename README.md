@@ -26,6 +26,8 @@ source. Live at https://politiviews.org (staging: https://staging.politiviews.or
 - **The jobs** run on Fargate on a schedule. Each run downloads `main` from GitHub, so merged code is what runs.
 - **Readers' flags and the editor tools** (approvals, photos, flags inbox) use Cognito, Lambda function URLs and
   DynamoDB, with an audit log.
+- **The admin page** (`/#admin`, for the Cognito group `admins`) shows visitors and page views by day (counted
+  without cookies), AI spending against the monthly cap, and a form for maintaining position groups.
 - **Official sources:** Congress.gov, GovInfo, the Federal Register, Senate.gov, the House Clerk and the American
   Presidency Project. The Claude API writes plain-language summaries, groups positions and defines glossary terms,
   capped at `PV_MONTHLY_BUDGET`.
@@ -54,7 +56,7 @@ The Claude-hosted PolitiViews artifact is only a sketchpad for trying ideas. It 
 | `site/said-more.js`, `site/stances-more.js` | Extra quotes and position groups the page merges in |
 | `pipeline/politiviews/` | Data collection: `daily.py` (nightly), `said.py` (weekly), `actions.py`, `bulkcache.py`, `summarize.py`, `stances.py`, `glossary.py`; `export_site.py` builds what the API serves |
 | `db/` | Schema and seed data (people, offices, topics, glossary) |
-| `infra/` | AWS CDK app (`politiviews_infra/`), read API (`api/`), editor functions (`edit/`), job runner (`jobs/run.py`), CloudShell helpers (`run-job.sh`, `add-editor.sh`) |
+| `infra/` | AWS CDK app (`politiviews_infra/`), read API and admin database access (`api/`), flag, editor, admin and visitor functions (`edit/`), job runner (`jobs/run.py`), CloudShell helpers (`run-job.sh`, `add-editor.sh`, `add-admin.sh`) |
 | `.github/workflows/` | `tests.yml`, `deploy-site.yml`, `deploy-infra.yml` |
 | `SAID.md` | How "Said" quotes are collected |
 
@@ -65,8 +67,9 @@ The Claude-hosted PolitiViews artifact is only a sketchpad for trying ideas. It 
   - Add their Congress IDs to `PEOPLE` in `pipeline/politiviews/actions.py`, and their sources to `SAID_SOURCES` in
     `said.py`.
   - Merge. The next nightly job fills them in.
-- **Run a job now, see last night's log, manage editors:** `infra/run-job.sh` and `infra/add-editor.sh` in AWS
-  CloudShell (see `infra/README.md`).
+- **Run a job now, see last night's log, manage editors and admins:** `infra/run-job.sh`, `infra/add-editor.sh` and
+  `infra/add-admin.sh` in AWS CloudShell (see `infra/README.md`).
+- **Position groups, AI spending, visitors:** the Admin page on the live site.
 - **Change the AI budget:** `PV_MONTHLY_BUDGET` on the job tasks in `infra/politiviews_infra/data_stack.py`.
 
 ## Working locally

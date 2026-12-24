@@ -147,6 +147,9 @@
     sign: sign,
     flag: function (item) { return call(CFG.flagUrl, '/flag', 'POST', item, function () { return guestCreds(false) }) },
     editor: function (method, path, payload) { return call(CFG.editorUrl, path, method, payload, editorCreds) },
+    /* The admin page. Only the admin role may call it, so a 403 just means "not an admin". */
+    admin: function (method, path, payload) { return CFG.adminUrl ? call(CFG.adminUrl, path, method, payload, editorCreds) : Promise.reject(Object.assign(new Error('No admin page here'), { status: 404 })) },
+    hasAdmin: function () { return !!CFG.adminUrl },
     signIn: signIn, answer: answer, signOut: signOut, resetPassword: resetPassword, confirmReset: confirmReset,
     signedIn: function () { return !!(session && session.refresh) },
     email: function () { return session && session.email },

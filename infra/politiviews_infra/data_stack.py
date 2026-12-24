@@ -39,6 +39,7 @@ from constructs import Construct
 
 DB_NAME = "politiviews"
 API_DB_USER = "pv_api"
+ADMIN_DB_USER = "pv_admin"      # the admin page: reads everything, writes only the position-group tables
 ANTHROPIC_PARAM = "/politiviews/anthropic-api-key"    # optional: without it, no new AI summaries or groups
 SITES_PATH = "/politiviews/sites"                     # each site stack writes its distribution ID and address here
 JOBS_IMAGE = "public.ecr.aws/docker/library/python:3.12-slim"
@@ -117,7 +118,7 @@ class DataStack(cdk.Stack):
                 entry_point=["sh", "-c", BOOT], command=[job],
                 logging=ecs.LogDrivers.aws_logs(stream_prefix=name.lower(), log_group=log_group),
                 environment={"PV_TARBALL": repo_tarball, "PV_MONTHLY_BUDGET": "10", "PV_ANTHROPIC_PARAM": ANTHROPIC_PARAM,
-                             "PV_SITES_PATH": SITES_PATH, "PV_API_DB_USER": API_DB_USER,
+                             "PV_SITES_PATH": SITES_PATH, "PV_API_DB_USER": API_DB_USER, "PV_ADMIN_DB_USER": ADMIN_DB_USER,
                              "PIP_ROOT_USER_ACTION": "ignore", "PYTHONUNBUFFERED": "1",
                              **({"PV_CACHE_BUCKET": cache.bucket_name} if use_cache else {})},
                 secrets={"DB_SECRET": ecs.Secret.from_secrets_manager(secret)},

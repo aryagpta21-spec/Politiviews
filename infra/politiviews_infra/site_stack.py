@@ -22,7 +22,7 @@ from aws_cdk import (
 )
 from constructs import Construct
 
-from .api import ReadApi
+from .api import AdminDb, ReadApi
 from .editing import Editing
 from .github_stack import github_provider_arn
 
@@ -143,8 +143,9 @@ class SiteStack(cdk.Stack):
 
         url = f"https://{domain_names[0]}" if domain_names else f"https://{dist.distribution_domain_name}"
         from .data_stack import SITES_PATH
+        admin_db = AdminDb(self, "AdminDb", env_name=env_name, data=data, code=api.code)
         edit.finish(dist, [f"https://{d}" for d in domain_names] + [f"https://{dist.distribution_domain_name}"],
-                    SITES_PATH)
+                    SITES_PATH, admin_db=admin_db.function)
         # The deploy workflow reads the editing settings (IDs and addresses, no secrets) to put them in the page.
         role.add_to_policy(iam.PolicyStatement(actions=["ssm:GetParameter"],
                                                resources=[edit.config_param.parameter_arn]))

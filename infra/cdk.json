@@ -1,5 +1,6 @@
 {
   "app": "python3 app.py",
+  "output": "/tmp/politiviews-cdk.out",
   "context": {
     "github_oidc_subject": "repo:aryagpta21-spec@363826220/Politiviews@1480257937",
     "domain": "politiviews.org",

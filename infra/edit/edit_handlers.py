@@ -2,6 +2,10 @@
 
 Three Lambda entry points (see infra/politiviews_infra/editing.py):
 
+  hit_handler     GET /api/hit, behind CloudFront, never cached: counts page views and daily visitors (no cookies).
+  admin_handler   The #admin page, on its own function URL; only the Cognito admin role can call it. Reads the
+                  visitor counts here, and asks the admin database function (infra/api/admin_db.py) for AI spending
+                  and position groups.
   site_handler    GET /api/site, behind CloudFront and cached like the read API. Everyone sees photos and
                   approvals ("human-verified") from here. Doesn't touch Aurora.
   flag_handler    POST /flag on its own function URL. Signed (AWS_IAM) with a Cognito *guest* identity, so any
@@ -15,6 +19,7 @@ Table layout (one table, pk + sk):
   FLAG / <time>#<id>           a reader's flag            REVIEW / <entry key>    an approval
   PHOTO / <person id>          a portrait                  AUDIT / <time>#<id>     who changed what, kept for good
   LIMIT#<day> / <identity>|ALL a day's flag count (expires after two days)
+  STATS / <day>                page views and visitors     SALT / <day>, SEEN#<day> / <hash>  visitor counting (expire)
 """
 import base64
 import datetime as dt
@@ -268,4 +273,131 @@ def editor_handler(event, context=None):
             return reply(200, {"ok": True})
     except ValueError as e:
         return bad(str(e) if str(e).startswith("Enter") else "The request couldn't be read.")
+    return bad("not found", 404)
+
+
+# ---------------------------------------------------------------- visitors: GET /api/hit
+BOTS = re.compile(r"bot|crawl|spider|slurp|preview|monitor|headless|curl|wget|python|httpclient|lighthouse", re.I)
+
+
+def _salt(day):
+    """A random value for the day, created by the first visit and gone two days later. Visitors are counted by a hash
+    of it with their address and browser, so nothing that identifies anyone is ever stored."""
+    t = table()
+    item = t.get_item(Key={"pk": "SALT", "sk": day}).get("Item")
+    if item:
+        return item["salt"]
+    salt = uuid.uuid4().hex
+    try:
+        t.put_item(Item={"pk": "SALT", "sk": day, "salt": salt, "ttl": int(time.time()) + 2 * 86400},
+                   ConditionExpression="attribute_not_exists(sk)")
+        return salt
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return t.get_item(Key={"pk": "SALT", "sk": day}, ConsistentRead=True)["Item"]["salt"]
+
+
+def hit_handler(event, context=None):
+    """Counts a page view, and a visitor once per day. No cookies; the page calls this once per page load."""
+    import hashlib
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    ua = headers.get("user-agent", "")
+    done = {"statusCode": 204, "headers": {"cache-control": "no-store"}, "body": ""}
+    if not ua or BOTS.search(ua):
+        return done
+    ip = headers.get("cloudfront-viewer-address", "").rsplit(":", 1)[0]
+    day = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    try:
+        t = table()
+        who = hashlib.sha256(f"{_salt(day)}|{ip}|{ua}".encode()).hexdigest()[:24]
+        new = True
+        try:
+            t.put_item(Item={"pk": f"SEEN#{day}", "sk": who, "ttl": int(time.time()) + 2 * 86400},
+                       ConditionExpression="attribute_not_exists(sk)")
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+            new = False
+        names = {"#v": "views", **({"#u": "visitors"} if new else {})}       # "views" is a DynamoDB reserved word
+        t.update_item(Key={"pk": "STATS", "sk": day},
+                      UpdateExpression="ADD #v :one" + (", #u :one" if new else ""),
+                      ExpressionAttributeNames=names, ExpressionAttributeValues={":one": 1})
+    except ClientError as e:
+        print("hit not counted:", e)
+    return done
+
+
+# ---------------------------------------------------------------- admins
+_lambda = None
+
+
+def _db(op, **kw):
+    """Ask the admin database function (in the private network, next to Aurora)."""
+    global _lambda
+    _lambda = _lambda or boto3.client("lambda")
+    r = _lambda.invoke(FunctionName=os.environ["PV_ADMIN_DB_FN"], Payload=json.dumps({"op": op, **kw}).encode())
+    out = json.loads(r["Payload"].read() or b"{}")
+    if r.get("FunctionError") or not isinstance(out, dict):
+        print("admin database function failed:", out)
+        raise RuntimeError("database")
+    return out
+
+
+def _refresh_api():
+    """Position groups are part of /api/people: clear the read API's cached answers."""
+    global _cf
+    dist = os.environ.get("PV_DISTRIBUTION_ID")
+    if not dist:
+        return
+    _cf = _cf or boto3.client("cloudfront")
+    try:
+        _cf.create_invalidation(DistributionId=dist, InvalidationBatch={
+            "Paths": {"Quantity": 1, "Items": ["/api/*"]}, "CallerReference": f"pv-admin-{time.time()}"})
+    except ClientError as e:
+        print("cache refresh failed:", e)
+
+
+def admin_handler(event, context=None):
+    method, path = method_path(event)
+    path = path.rstrip("/") or "/"
+    q = event.get("queryStringParameters") or {}
+    try:
+        if method == "GET" and path == "/me":
+            return reply(200, {"admin": True})
+        if method == "GET" and path == "/stats":
+            days = max(1, min(int(q.get("days") or 30), 400))
+            start = (dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=days - 1)).isoformat()
+            rows = table().query(KeyConditionExpression=Key("pk").eq("STATS") & Key("sk").gte(start)).get("Items", [])
+            have = {r["sk"]: r for r in rows}
+            out = []
+            for i in range(days):
+                d = (dt.date.fromisoformat(start) + dt.timedelta(days=i)).isoformat()
+                r = have.get(d, {})
+                out.append({"day": d, "views": int(r.get("views", 0)), "visitors": int(r.get("visitors", 0))})
+            return reply(200, {"days": out})
+        db_reads = {"/spend": ("spend", {}), "/stances": ("stances", {"topic": q.get("topic")}),
+                    "/entries": ("entries", {"topic": q.get("topic"), "person": q.get("person")})}
+        if method == "GET" and path in db_reads:
+            op, kw = db_reads[path]
+            r = _db(op, **kw)
+            return reply(200, r["result"]) if r.get("ok") else bad(r.get("error", "failed"))
+        writes = {"/stances/save": "save_group", "/stances/delete": "delete_group",
+                  "/stances/member": "set_member", "/stances/member/remove": "remove_member"}
+        if method == "POST" and path in writes:
+            b = body_of(event)
+            ini = _initials(b)
+            kw = {k: b.get(k) for k in ("group", "id", "group_id", "person_id", "entry_ids") if k in b}
+            r = _db(writes[path], reviewer=ini, **kw)
+            if not r.get("ok"):
+                return bad(r.get("error", "failed"))
+            target = str((b.get("group") or {}).get("id") or b.get("id") or b.get("group_id") or r["result"].get("id"))
+            _audit(event, f"stance group: {writes[path].replace('_', ' ')}", target, ini,
+                   {"detail": json.dumps(kw, default=str)[:1500]})
+            _refresh_api()
+            return reply(200, r["result"])
+    except ValueError as e:
+        return bad(str(e) if str(e).startswith("Enter") else "The request couldn't be read.")
+    except RuntimeError:
+        return bad("The database didn't answer. If it was asleep, try again in a few seconds.", 503)
     return bad("not found", 404)

@@ -60,7 +60,8 @@ class _PipBundle:
 
     def try_bundle(self, output_dir: str, options) -> bool:
         out = Path(output_dir)
-        shutil.copy2(API_SRC / "handler.py", out / "handler.py")
+        for f in ("handler.py", "admin_db.py"):
+            shutil.copy2(API_SRC / f, out / f)
         shutil.copytree(PIPELINE_PKG, out / "politiviews",
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
         cmd = [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-compile",
@@ -73,9 +74,18 @@ class _PipBundle:
 
 
 class ReadApi(Construct):
+    @staticmethod
+    def _code():
+        return lambda_.Code.from_asset(str(API_SRC), asset_hash_type=cdk.AssetHashType.OUTPUT,
+                                       bundling=cdk.BundlingOptions(
+            image=lambda_.Runtime.PYTHON_3_12.bundling_image,   # used only if local packaging fails
+            command=["bash", "-c", "echo 'Local packaging failed; see the error above.' && exit 1"],
+            local=_PipBundle()))
+
     def __init__(self, scope: Construct, cid: str, *, env_name: str, data):
         super().__init__(scope, cid)
         from .data_stack import API_DB_USER, DB_NAME
+        self.code = self._code()      # shared with the admin database function (one package to build)
 
         self.function = lambda_.Function(
             self, "Function",
@@ -84,11 +94,7 @@ class ReadApi(Construct):
             architecture=lambda_.Architecture.ARM_64,
             handler="handler.handler",
             # The package is hashed after it's built, so a change to the pipeline code also redeploys the function.
-            code=lambda_.Code.from_asset(str(API_SRC), asset_hash_type=cdk.AssetHashType.OUTPUT,
-                                         bundling=cdk.BundlingOptions(
-                image=lambda_.Runtime.PYTHON_3_12.bundling_image,   # used only if local packaging fails
-                command=["bash", "-c", "echo 'Local packaging failed; see the error above.' && exit 1"],
-                local=_PipBundle())),
+            code=self.code,
             memory_size=1024,          # more memory also means more CPU: the data build finishes faster
             timeout=cdk.Duration.seconds(55),   # Aurora may need ~15 s to resume; CloudFront waits up to 60 s
             vpc=data.vpc, vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PRIVATE_ISOLATED),
@@ -100,3 +106,24 @@ class ReadApi(Construct):
         )
         data.cluster.grant_connect(self.function, API_DB_USER)
         self.url = self.function.add_function_url(auth_type=lambda_.FunctionUrlAuthType.AWS_IAM)
+
+
+class AdminDb(Construct):
+    """The admin database function: same package as the read API, logs in as pv_admin (reads everything, writes
+    only the position-group tables). No function URL: only the admin function may invoke it."""
+
+    def __init__(self, scope: Construct, cid: str, *, env_name: str, data, code=None):
+        super().__init__(scope, cid)
+        from .data_stack import ADMIN_DB_USER, DB_NAME
+        self.function = lambda_.Function(
+            self, "Function", description=f"PolitiViews admin database access ({env_name})",
+            runtime=lambda_.Runtime.PYTHON_3_12, architecture=lambda_.Architecture.ARM_64,
+            handler="admin_db.handler", code=code or ReadApi._code(), memory_size=512,
+            timeout=cdk.Duration.seconds(40),
+            vpc=data.vpc, vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PRIVATE_ISOLATED),
+            security_groups=[data.api_sg],
+            environment={"PV_DB_HOST": data.db_host, "PV_DB_PORT": "5432", "PV_DB_NAME": DB_NAME,
+                         "PV_DB_USER": ADMIN_DB_USER, "PV_MONTHLY_BUDGET": "10"},
+            log_group=logs.LogGroup(self, "Logs", retention=logs.RetentionDays.THREE_MONTHS,
+                                    removal_policy=cdk.RemovalPolicy.DESTROY))
+        data.cluster.grant_connect(self.function, ADMIN_DB_USER)

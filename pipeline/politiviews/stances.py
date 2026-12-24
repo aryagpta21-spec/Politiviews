@@ -206,7 +206,9 @@ def topic_state(con, topic):
     with con.cursor() as cur:
         cur.execute("select input_hash from stance_topics where topic_key=%s", (topic,))
         row = cur.fetchone()
-        cur.execute("select count(*) as n from stance_groups where topic_key=%s and label <> 'ai_unreviewed'", (topic,))
+        # Approved groups, or any an admin changed on the admin page, keep the topic from being rebuilt.
+        cur.execute("select count(*) as n from stance_groups where topic_key=%s and (label <> 'ai_unreviewed' "
+                    "or reviewer is not null)", (topic,))
         reviewed = cur.fetchone()["n"]
     return (row["input_hash"] if row else None), reviewed
 

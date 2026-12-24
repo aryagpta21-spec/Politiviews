@@ -3,6 +3,10 @@
 - DynamoDB table (pay per request; point-in-time recovery; production's is kept even if the stack is deleted).
 - Photos bucket, served by the site's CloudFront at /media/*. Editors upload with a short-lived presigned POST.
 - GET /api/site: a small Lambda (not in the VPC, so it never wakes Aurora) behind CloudFront, cached like the read API.
+- GET /api/hit: counts page views and daily visitors (no cookies; see edit_handlers.hit_handler), never cached.
+- Admins: a Cognito group "admins" whose members get the admin role, which may also call the admin function URL
+  (the #admin page: visitors, AI spending, position groups). The admin function reaches Aurora through the admin
+  database function in the private network (api.py, AdminDb).
 - Two Lambda function URLs that require AWS-signed requests (AWS_IAM):
     flags   any visitor, signed with a Cognito guest identity (identity pool, unauthenticated role)
     editor  editors only, signed with a Cognito user-pool sign-in (identity pool, authenticated role)
@@ -60,10 +64,10 @@ class Editing(Construct):
 
         code = lambda_.Code.from_asset(str(SRC), exclude=["__pycache__", "*.pyc"])
 
-        def fn(name, handler, desc, **env):
+        def fn(name, handler, desc, timeout=10, **env):
             f = lambda_.Function(
                 self, name, runtime=lambda_.Runtime.PYTHON_3_12, architecture=lambda_.Architecture.ARM_64,
-                handler=f"edit_handlers.{handler}", code=code, memory_size=256, timeout=cdk.Duration.seconds(10),
+                handler=f"edit_handlers.{handler}", code=code, memory_size=256, timeout=cdk.Duration.seconds(timeout),
                 description=f"PolitiViews {env_name}: {desc}",
                 environment={"PV_TABLE": self.table.table_name, **env},
                 log_group=logs.LogGroup(self, f"{name}Logs", retention=logs.RetentionDays.THREE_MONTHS,
@@ -71,6 +75,16 @@ class Editing(Construct):
             return f
 
         self.site_fn = fn("SiteApi", "site_handler", "photos and approvals for /api/site")
+        hits_fn = fn("Hits", "hit_handler", "page views and daily visitors for /api/hit")
+        self.table.grant_read_write_data(hits_fn)
+        hits_url = hits_fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.AWS_IAM)
+        # The visitor's address and browser go to the counter (hashed with a daily random value, never stored).
+        hit_headers = cloudfront.OriginRequestPolicy(
+            self, "HitHeaders", comment=f"PolitiViews {env_name}: /api/hit",
+            header_behavior=cloudfront.OriginRequestHeaderBehavior.allow_list(
+                "CloudFront-Viewer-Address", "User-Agent"),
+            query_string_behavior=cloudfront.OriginRequestQueryStringBehavior.none(),
+            cookie_behavior=cloudfront.OriginRequestCookieBehavior.none())
         self.table.grant_read_data(self.site_fn)
         site_url = self.site_fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.AWS_IAM)
 
@@ -81,6 +95,12 @@ class Editing(Construct):
                 viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
                 allowed_methods=cloudfront.AllowedMethods.ALLOW_GET_HEAD, compress=True,
                 cache_policy=api_cache, response_headers_policy=headers),
+            "/api/hit": cloudfront.BehaviorOptions(
+                origin=origins.FunctionUrlOrigin.with_origin_access_control(hits_url),
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                allowed_methods=cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+                cache_policy=cloudfront.CachePolicy.CACHING_DISABLED, origin_request_policy=hit_headers,
+                response_headers_policy=headers),
             "/media/*": cloudfront.BehaviorOptions(
                 origin=origins.S3BucketOrigin.with_origin_access_control(self.media),
                 viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -89,7 +109,7 @@ class Editing(Construct):
         }
         self._fn = fn
 
-    def finish(self, dist, site_origins: list, ssm_path: str):
+    def finish(self, dist, site_origins: list, ssm_path: str, admin_db=None):
         stack = cdk.Stack.of(self)
         env_name = self.env_name
 
@@ -111,6 +131,17 @@ class Editing(Construct):
             max_age=cdk.Duration.hours(1))
         flag_url = flag_fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.AWS_IAM, cors=cors)
         editor_url = editor_fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.AWS_IAM, cors=cors)
+
+        admin_fn = self._fn("Admin", "admin_handler", "admin page (admins only)", timeout=45,
+                            PV_DISTRIBUTION_ID=dist.distribution_id,
+                            PV_ADMIN_DB_FN=admin_db.function_name if admin_db else "")
+        self.table.grant_read_write_data(admin_fn)
+        if admin_db:
+            admin_db.grant_invoke(admin_fn)
+        admin_fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["cloudfront:CreateInvalidation"],
+            resources=[f"arn:{stack.partition}:cloudfront::{stack.account}:distribution/{dist.distribution_id}"]))
+        admin_url = admin_fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.AWS_IAM, cors=cors)
 
         # ----- editors: invite-only user pool -----
         pool = cognito.UserPool(
@@ -150,6 +181,7 @@ class Editing(Construct):
 
         guest = role("GuestRole", "unauthenticated", f"PolitiViews {env_name} visitors: send a flag")
         editor = role("EditorRole", "authenticated", f"PolitiViews {env_name} editors: review tools")
+        admin = role("AdminRole", "authenticated", f"PolitiViews {env_name} admins: review tools and admin page")
 
         def may_call(r, f):
             r.add_to_policy(iam.PolicyStatement(
@@ -162,13 +194,23 @@ class Editing(Construct):
         may_call(guest, flag_fn)
         may_call(editor, flag_fn)
         may_call(editor, editor_fn)
+        for f in (flag_fn, editor_fn, admin_fn):
+            may_call(admin, f)
+        # Members of this group get the admin role when they sign in (the identity pool reads the group from the
+        # sign-in token); everyone else signed in gets the editor role.
+        cognito.CfnUserPoolGroup(self, "Admins", user_pool_id=pool.user_pool_id, group_name="admins",
+                                 description="PolitiViews admins (infra/add-admin.sh)", precedence=1,
+                                 role_arn=admin.role_arn)
         cognito.CfnIdentityPoolRoleAttachment(self, "Roles", identity_pool_id=ipool.ref,
                                               roles={"unauthenticated": guest.role_arn,
-                                                     "authenticated": editor.role_arn})
+                                                     "authenticated": editor.role_arn},
+                                              role_mappings={"editors": cognito.CfnIdentityPoolRoleAttachment.RoleMappingProperty(
+                                                  type="Token", ambiguous_role_resolution="AuthenticatedRole",
+                                                  identity_provider=f"{pool.user_pool_provider_name}:{client.user_pool_client_id}")})
 
         config = {"region": stack.region, "identityPoolId": ipool.ref, "guestRoleArn": guest.role_arn,
                   "userPoolId": pool.user_pool_id, "clientId": client.user_pool_client_id,
-                  "flagUrl": flag_url.url, "editorUrl": editor_url.url}
+                  "flagUrl": flag_url.url, "editorUrl": editor_url.url, "adminUrl": admin_url.url}
         self.config_param = ssm.StringParameter(
             self, "Config", parameter_name=f"{ssm_path}/{env_name}/edit",
             string_value=stack.to_json_string(config),
