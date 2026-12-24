@@ -119,11 +119,18 @@ jobs:
           # The settings (IDs and addresses, no secrets) come from the site stack. Without them (stack not updated
           # yet), the page works as before: flags offer "Copy flag" and the review tools stay off.
           if aws ssm get-parameter --name "/politiviews/sites/$TARGET/edit" --query Parameter.Value --output text \
-               > "$RUNNER_TEMP/edit.json" 2>/dev/null && [ -s "$RUNNER_TEMP/edit.json" ]; then
+               > "$RUNNER_TEMP/edit.json" 2> "$RUNNER_TEMP/edit.err" && [ -s "$RUNNER_TEMP/edit.json" ]; then
             (cd pipeline && python3 -m politiviews.api_page --edit "$RUNNER_TEMP/edit.json" ../public/index.html)
             echo "edit=on" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::No editing settings for $TARGET yet (run 'npx aws-cdk@2 deploy --all'); flags and editor tools stay off."
+            # Say why (the settings hold no secrets, and AWS's error names only the parameter).
+            why=$(grep -o 'ParameterNotFound\|AccessDenied[A-Za-z]*\|not authorized[^.]*' "$RUNNER_TEMP/edit.err" | head -1)
+            case "$why" in
+              ParameterNotFound) hint="the site stack hasn't been updated yet: run 'npx aws-cdk@2 deploy --all' in infra/, then deploy again" ;;
+              "") hint="$(head -c 300 "$RUNNER_TEMP/edit.err")" ;;
+              *) hint="the deploy role can't read the settings ($why): run 'npx aws-cdk@2 deploy --all' in infra/, then deploy again" ;;
+            esac
+            echo "::warning::Flags and editor tools are off for $TARGET: $hint"
             echo "edit=off" >> "$GITHUB_OUTPUT"
           fi
 

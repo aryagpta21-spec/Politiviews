@@ -2004,6 +2004,8 @@ document.getElementById('f2').onsubmit=function(e){e.preventDefault();search(doc
 [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.onclick=function(){go(b.dataset.go)}});
 [].forEach.call(document.querySelectorAll('[data-q]'),function(b){b.onclick=function(){search(b.dataset.q)}});
 var hh=(location.hash||'').slice(1);if(['about','how','labels','topics','glossary','corrections','review'].indexOf(hh)>-1)go(hh);
+/* Typing #review (or another page name) into the address bar of an open page goes there too. */
+window.addEventListener('hashchange',function(){var h=(location.hash||'').slice(1);if(['about','how','labels','topics','glossary','corrections','review'].indexOf(h)>-1)go(h)});
 renderTopics();glossaryPage();
 [].forEach.call(document.querySelectorAll('.tchip[data-q]'),function(b){var k=findTopic(b.dataset.q);if(k)b.innerHTML=ticon(k)+b.innerHTML});
 document.getElementById('list').addEventListener('click',function(ev){var v=ev.target.closest('[data-vsgo]');if(v){VIEW='vs';if(GCH&&GCH.view&&GCH.view!=='Everything')GCH.view='Said vs. done';renderList();var d=document.querySelector('.vs');if(d)window.scrollTo({top:d.getBoundingClientRect().top+scrollY-120,behavior:'smooth'});return}
