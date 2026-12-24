@@ -1,0 +1,104 @@
+"""Phase 2 functions (flags, editor tools, /api/site) against a stand-in DynamoDB and S3 (moto), and the page
+settings. Skipped if moto isn't installed."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+moto = pytest.importorskip("moto")
+import boto3  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "infra" / "edit"))
+
+
+@pytest.fixture
+def eh(monkeypatch):
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    for k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(k, "testing")
+    with moto.mock_aws():
+        ddb = boto3.client("dynamodb")
+        ddb.create_table(TableName="t", BillingMode="PAY_PER_REQUEST",
+                         AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"},
+                                               {"AttributeName": "sk", "AttributeType": "S"}],
+                         KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}])
+        boto3.client("s3").create_bucket(Bucket="media")
+        monkeypatch.setenv("PV_TABLE", "t")
+        monkeypatch.setenv("PV_MEDIA_BUCKET", "media")
+        monkeypatch.delenv("PV_DISTRIBUTION_ID", raising=False)
+        import edit_handlers
+        edit_handlers._ddb = edit_handlers._s3 = edit_handlers._cf = None
+        monkeypatch.setattr(edit_handlers, "FLAGS_PER_IDENTITY", 3)
+        monkeypatch.setattr(edit_handlers, "FLAGS_PER_DAY", 5)
+        yield edit_handlers
+
+
+def ev(method, path, body=None, who="us-east-1:guest-1"):
+    return {"rawPath": path, "requestContext": {"http": {"method": method},
+            "authorizer": {"iam": {"cognitoIdentity": {"identityId": who}}}},
+            "body": json.dumps(body) if body is not None else None}
+
+
+FLAG = {"entry": "e42", "candidate": "Someone", "type": "did", "claim": "Wrote a bill", "reason": "Wrong status",
+        "source": "https://www.congress.gov/bill/119th-congress/house-bill/1", "details": "It passed."}
+
+
+def test_flags_are_checked_and_limited(eh):
+    assert eh.flag_handler(ev("POST", "/flag", FLAG))["statusCode"] == 201
+    assert eh.flag_handler(ev("POST", "/flag", {**FLAG, "reason": "I disagree"}))["statusCode"] == 400
+    assert eh.flag_handler(ev("POST", "/flag", {**FLAG, "source": "javascript:alert(1)"}))["statusCode"] == 400
+    assert eh.flag_handler(ev("POST", "/flag", {**FLAG, "entry": "<script>"}))["statusCode"] == 400
+    assert eh.flag_handler(ev("GET", "/flag"))["statusCode"] == 404
+    eh.flag_handler(ev("POST", "/flag", FLAG))
+    eh.flag_handler(ev("POST", "/flag", FLAG))
+    r = eh.flag_handler(ev("POST", "/flag", FLAG))                 # 4th from the same visitor today
+    assert r["statusCode"] == 429
+    for i in range(3):                                             # site-wide cap: 5 a day
+        eh.flag_handler(ev("POST", "/flag", FLAG, who=f"us-east-1:other-{i}"))
+    assert eh.flag_handler(ev("POST", "/flag", FLAG, who="us-east-1:new"))["statusCode"] == 429
+
+
+def test_editor_flow_and_site_answer(eh):
+    eh.flag_handler(ev("POST", "/flag", FLAG))
+    flags = json.loads(eh.editor_handler(ev("GET", "/flags", who="ed"))["body"])["flags"]
+    assert len(flags) == 1 and flags[0]["reason"] == "Wrong status" and "identity" not in flags[0]
+    assert eh.editor_handler(ev("POST", "/flags/resolve", {"id": flags[0]["id"]}, "ed"))["statusCode"] == 400  # initials
+    assert eh.editor_handler(ev("POST", "/flags/resolve", {"id": flags[0]["id"], "initials": "ab"}, "ed"))["statusCode"] == 200
+    assert eh.editor_handler(ev("POST", "/flags/resolve", {"id": "nope", "initials": "AB"}, "ed"))["statusCode"] == 404
+
+    r = json.loads(eh.editor_handler(ev("POST", "/review", {"entry": "e42", "on": True, "initials": "AB"}, "ed"))["body"])
+    assert r["review"]["initials"] == "AB"
+    up = json.loads(eh.editor_handler(ev("POST", "/photo/upload", {"person": "aoc", "contentType": "image/jpeg"}, "ed"))["body"])
+    assert up["key"].startswith("photos/aoc-") and up["fields"]["Content-Type"] == "image/jpeg"
+    assert eh.editor_handler(ev("POST", "/photo/upload", {"person": "aoc", "contentType": "text/html"}, "ed"))["statusCode"] == 400
+    assert eh.editor_handler(ev("POST", "/photo", {"person": "aoc", "key": "photos/other-0123456789ab.jpg",
+                                                    "initials": "AB"}, "ed"))["statusCode"] == 400
+    assert eh.editor_handler(ev("POST", "/photo", {"person": "aoc", "key": up["key"], "initials": "AB"}, "ed"))["statusCode"] == 200
+
+    site = eh.site_handler(ev("GET", "/api/site"))
+    body = json.loads(site["body"])
+    assert body["reviews"]["e42"]["initials"] == "AB"
+    assert body["photos"]["aoc"]["url"] == "/media/" + up["key"]
+    assert "s-maxage" in site["headers"]["cache-control"]
+
+    eh.editor_handler(ev("POST", "/review", {"entry": "e42", "on": False, "initials": "AB"}, "ed"))
+    eh.editor_handler(ev("POST", "/photo/remove", {"person": "aoc", "initials": "AB"}, "ed"))
+    body = json.loads(eh.site_handler(ev("GET", "/api/site"))["body"])
+    assert body["reviews"] == {} and body["photos"] == {}
+    audit = json.loads(eh.editor_handler(ev("GET", "/audit", who="ed"))["body"])["audit"]
+    assert [a["action"] for a in audit][::-1] == ["resolve flag", "approve", "set photo", "undo approval", "remove photo"]
+
+
+def test_page_gets_edit_settings():
+    from politiviews.api_page import add_edit
+    cfg = {"region": "us-east-1", "identityPoolId": "us-east-1:x", "guestRoleArn": "arn:aws:iam::1:role/g",
+           "userPoolId": "us-east-1_A", "clientId": "c", "flagUrl": "https://f.on.aws/", "editorUrl": "https://e.on.aws/</script>"}
+    out = add_edit("<html><head><title>PolitiViews</title></head><body></body></html>", cfg)
+    assert out.index("pv-edit-config") < out.index("</head>") and '<script src="/pv-aws.js">' in out
+    assert "e.on.aws/</script>" not in out                        # can't close the script tag early
+    with pytest.raises(ValueError):
+        add_edit(out, cfg)
+    with pytest.raises(ValueError):
+        add_edit("<head></head>", {**cfg, "clientId": ""})

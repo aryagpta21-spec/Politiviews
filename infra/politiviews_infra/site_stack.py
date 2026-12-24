@@ -5,6 +5,7 @@
 - With a domain: a certificate (ACM, checked through DNS) and Route 53 records (IPv4 + IPv6).
 - The read API at /api/*: a Lambda function only CloudFront can call. CloudFront keeps each answer until the
   next deploy clears the cache, so the database is asked once per answer per update (see api.py).
+- Phase 2 (editing.py): readers' flags and editor tools, photos at /media/*, approvals and photos at /api/site.
 - A role that only GitHub Actions in this repository's matching GitHub environment can use. It can upload
   to this one bucket and clear this one distribution's cache, and nothing else.
 """
@@ -22,6 +23,7 @@ from aws_cdk import (
 from constructs import Construct
 
 from .api import ReadApi
+from .editing import Editing
 from .github_stack import github_provider_arn
 
 
@@ -82,6 +84,8 @@ class SiteStack(cdk.Stack):
             query_string_behavior=cloudfront.CacheQueryStringBehavior.none(),
         )
 
+        edit = Editing(self, "Edit", env_name=env_name, api_cache=api_cache, headers=headers)
+
         dist = cloudfront.Distribution(
             self, "Site",
             comment=f"PolitiViews {env_name}",
@@ -94,7 +98,7 @@ class SiteStack(cdk.Stack):
                 cache_policy=cloudfront.CachePolicy.CACHING_OPTIMIZED,
                 response_headers_policy=headers,
             ),
-            additional_behaviors={"/api/*": cloudfront.BehaviorOptions(
+            additional_behaviors={**edit.behaviors, "/api/*": cloudfront.BehaviorOptions(
                 origin=origins.FunctionUrlOrigin.with_origin_access_control(api.url, read_timeout=cdk.Duration.seconds(60)),
                 viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
                 allowed_methods=cloudfront.AllowedMethods.ALLOW_GET_HEAD,
@@ -147,12 +151,17 @@ class SiteStack(cdk.Stack):
             resources=[f"arn:{cdk.Aws.PARTITION}:cloudfront::{cdk.Aws.ACCOUNT_ID}:distribution/{dist.distribution_id}"]))
 
         url = f"https://{domain_names[0]}" if domain_names else f"https://{dist.distribution_domain_name}"
+        from .data_stack import SITES_PATH
+        edit.finish(dist, [f"https://{d}" for d in domain_names] + [f"https://{dist.distribution_domain_name}"],
+                    SITES_PATH)
+        # The deploy workflow reads the phase 2 settings (IDs and addresses, no secrets) to put them in the page.
+        role.add_to_policy(iam.PolicyStatement(actions=["ssm:GetParameter"],
+                                               resources=[edit.config_param.parameter_arn]))
         # These four values go into the GitHub environment as variables (see infra/README.md).
         cdk.CfnOutput(self, "AwsRoleArn", value=role.role_arn, description="GitHub variable AWS_ROLE_ARN")
         cdk.CfnOutput(self, "SiteBucketName", value=bucket.bucket_name, description="GitHub variable SITE_BUCKET")
         cdk.CfnOutput(self, "DistributionId", value=dist.distribution_id, description="GitHub variable DISTRIBUTION_ID")
         # The nightly job (data stack) finds each site here, to clear its cache and load the API answers.
-        from .data_stack import SITES_PATH
         ssm.StringParameter(self, "SiteDistributionId", parameter_name=f"{SITES_PATH}/{env_name}/distribution-id",
                             string_value=dist.distribution_id)
         ssm.StringParameter(self, "SiteUrl", parameter_name=f"{SITES_PATH}/{env_name}/url", string_value=url)

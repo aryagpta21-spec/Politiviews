@@ -17,9 +17,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt boto3 "moto[dynamodb,s3]"
       - name: Pipeline and API tests
         working-directory: pipeline
         run: python -m pytest tests -q
+      - name: Browser code parses
+        run: node --check site/pv-aws.js
       - name: Shell scripts
-        run: shellcheck infra/run-job.sh infra/jobs/migrate.sh
+        run: shellcheck infra/run-job.sh infra/jobs/migrate.sh infra/add-editor.sh

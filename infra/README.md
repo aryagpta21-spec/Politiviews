@@ -333,6 +333,57 @@ The format is `repo:OWNER@OWNER_ID/REPO@REPO_ID`. To find the numbers for anothe
 `gh api repos/OWNER/REPO --jq '"\(.owner.id) \(.id)"'`. Also check that the GitHub environment is named exactly
 `staging` or `production`. After changing `cdk.json`, run `npx aws-cdk@2 deploy --all` again.
 
+## Phase 2: reader flags and editor tools
+
+Each site (staging and production separately) gets:
+- **Flags from readers.** The flag button sends the flag to AWS. Each visitor gets a temporary guest sign-in from
+  Cognito, invisibly, and can send up to 20 flags a day; the whole site takes up to 500 a day.
+- **Editor tools** on the Review page: the flags inbox, approving entries (shown to everyone as "Human-verified"),
+  and adding photos. Editors sign in with an email and password. Accounts are invite-only: nobody can sign up.
+- **Everything editors change is saved in DynamoDB** with an audit log (who, what, when), and readers see it within
+  a couple of minutes (the cached `/api/site` answer is cleared).
+
+Photos are shrunk to 800 pixels and re-saved in the browser before upload, which also strips hidden details such as
+the camera's location. Only use photos you're allowed to use, such as official government portraits.
+
+### Turn it on (about 15 minutes)
+
+1. **Deploy** (creates the table, the photo storage, Cognito and three small functions for each site):
+
+   ```bash
+   cd ~/politiviews && git pull && cd infra && npx aws-cdk@2 deploy --all && cd ..
+   ```
+
+2. **Redeploy the site** so the page gets its settings: **Actions → Deploy site to AWS**, `staging`, then
+   `production`. The run summary should say **"Flags and editor tools: on"**.
+
+3. **Invite yourself as an editor** (repeat for each editor). Cognito emails a temporary password:
+
+   ```bash
+   infra/add-editor.sh production you@example.com      # or: staging
+   ```
+
+4. **Sign in:** open the site, click **Editors** at the bottom of the page (or go to `/#review`), and sign in with the
+   email and the temporary password. You'll choose your own password (at least 12 characters).
+
+5. **Try it:** on staging, flag an entry, then see it in the Review page's flags inbox and mark it resolved.
+
+### Everyday editor commands
+
+| Command | What it does |
+|---|---|
+| `infra/add-editor.sh production EMAIL` | invite an editor (emails a temporary password) |
+| `infra/add-editor.sh production EMAIL --remove` | remove an editor; they're signed out within an hour |
+| `infra/add-editor.sh production --list` | list the editors |
+
+Forgotten passwords: the sign-in form has **Forgot password?**, which emails a code. For extra safety, an editor can
+add an authenticator app (TOTP); ask Claude to add a button for it if you want it.
+
+### Cost
+
+Pay-per-use, so pennies at this size: DynamoDB on demand, Lambda per request, and Cognito's free tier (10,000 monthly
+active users; guests don't count). The daily flag limits keep a flood of fake flags from running up a bill.
+
 ## Everyday use
 
 **Every change goes through GitHub** (see CONTRIBUTING.md): the site, `infra/`, the jobs and the data, on a branch
@@ -359,6 +410,6 @@ npx aws-cdk@2 synth -c domain=politiviews.org -c hosted_zone_id=Z0000000000TEST 
 
 ## What's next
 
-- **Phase 2:** "Report an error" flags and editor tools on the public site. Lambda function URLs signed with a Cognito
-  identity: guest identities for public actions, signed-in editors for the rest. Stored in DynamoDB.
+- **Public corrections page:** the audit log is already kept; showing it on the site's Corrections page is a small
+  next step.
 - **Read API, next steps:** answers per topic, then search on the server, so the page loads only what's needed.

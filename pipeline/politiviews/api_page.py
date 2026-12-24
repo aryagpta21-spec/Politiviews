@@ -10,6 +10,7 @@ groups when STANCES is set. If the API can't be reached, the page says so and of
 
 The Claude-hosted copy keeps the data inside the page: artifacts can't call outside addresses.
 """
+import json
 import re
 import sys
 
@@ -78,9 +79,35 @@ def to_api_page(html: str) -> str:
     return head + f"<!-- {MARK}: data loads from /api -->\n" + tail
 
 
+EDIT_MARK = "pv-edit-config"
+EDIT_KEYS = ("region", "identityPoolId", "guestRoleArn", "userPoolId", "clientId", "flagUrl", "editorUrl")
+
+
+def add_edit(html: str, cfg: dict) -> str:
+    """Turn on phase 2 (flags and editor tools on AWS): put the settings and pv-aws.js in the page's <head>.
+    The settings are IDs and addresses only, no secrets (see infra/politiviews_infra/editing.py)."""
+    if EDIT_MARK in html:
+        raise ValueError("This page already has the editing settings.")
+    missing = [k for k in EDIT_KEYS if not str(cfg.get(k, "")).strip()]
+    if missing:
+        raise ValueError("Editing settings missing: " + ", ".join(missing))
+    data = json.dumps({k: cfg[k] for k in EDIT_KEYS}, separators=(",", ":")).replace("</", "<\\/")
+    tag = f'<script id="{EDIT_MARK}">window.PV_EDIT={data};</script>\n<script src="/pv-aws.js"></script>\n'
+    i = html.find("</head>")
+    if i < 0:
+        raise ValueError("The page has no </head>.")
+    return html[:i] + tag + html[i:]
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--edit":
+        cfg, page = json.load(open(sys.argv[2], encoding="utf-8")), sys.argv[3]
+        html = open(page, encoding="utf-8").read()
+        open(page, "w", encoding="utf-8").write(add_edit(html, cfg))
+        print(f"{page}: flags and editor tools turned on")
+        return
     if len(sys.argv) != 3:
-        raise SystemExit("usage: python -m politiviews.api_page IN.html OUT.html")
+        raise SystemExit("usage: python -m politiviews.api_page IN.html OUT.html | --edit CONFIG.json PAGE.html")
     src, dst = sys.argv[1], sys.argv[2]
     html = open(src, encoding="utf-8").read()
     out = to_api_page(html)
