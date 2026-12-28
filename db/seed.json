@@ -72,6 +72,31 @@
     "j.d. vance",
     "jd vance"
    ]
+  },
+  {
+   "id": "rubio",
+   "name": "Marco Rubio",
+   "party": "Republican",
+   "c": "var(--cb)",
+   "ct": "#fff",
+   "al": [
+    "secretary rubio",
+    "senator rubio"
+   ],
+   "active": true,
+   "bio": "Secretary of State (2025–present) and U.S. Senator from Florida (2011–2025)."
+  },
+  {
+   "id": "booker",
+   "name": "Cory Booker",
+   "party": "Democratic",
+   "c": "var(--ca)",
+   "ct": "#fff",
+   "al": [
+    "senator booker"
+   ],
+   "active": true,
+   "bio": "U.S. Senator from New Jersey (2013–present) and former Mayor of Newark."
   }
  ],
  "topics": [
@@ -844,6 +869,16 @@
   "vance": [
    "U.S. Senator from Ohio (2023–2025)",
    "Vice President (2025–present)"
+  ],
+  "rubio": [
+   "Florida House of Representatives (2000–2008)",
+   "U.S. Senator from Florida (2011–2025)",
+   "Secretary of State (2025–present)"
+  ],
+  "booker": [
+   "Newark City Council (1998–2002)",
+   "Mayor of Newark (2006–2013)",
+   "U.S. Senator from New Jersey (2013–present)"
   ]
  },
  "related": {

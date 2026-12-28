@@ -33,3 +33,14 @@ Add one line to `SAID_SOURCES` in `said.py` with their sources and roles (for th
 - House leaders speak rarely on the floor; their press releases (adapter `press.py`) should be added as a source.
 - Vance's Vice President remarks are mostly on whitehouse.gov, which isn't a source yet.
 - First run downloads a lot (each Congressional Record day index is about 3 MB). Later runs only fetch new days.
+
+## Social media posts and press releases
+- **Truth Social** (`"truth": (account id, handle)` in `SAID_SOURCES`): the public post feed, no key needed. If Truth Social
+  refuses the AWS job, it reads the trumpstruth.org archive, which links each post to the original.
+- **Bluesky** (`"bluesky": [handle]`): the public API, no key needed. An account is used only if Bluesky marks it verified or
+  its handle is an official .gov domain.
+- **Press releases and transcripts** (`"press": [...]`): office websites on WordPress (speaker.gov, jeffries.house.gov) or the
+  House member site platform. Only words the release attributes to the person count.
+- Only the person's own original posts count (no reposts or replies). Each quote is an exact excerpt of the post and links to it.
+- `PV_SOCIAL_FROM` sets the oldest post to collect (default: two years back). Posts are cached in `data/said_cache/social/`.
+- X (Twitter) needs a paid API plan, and Facebook and Instagram don't allow this kind of collection, so they aren't sources.

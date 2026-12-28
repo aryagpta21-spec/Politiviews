@@ -71,6 +71,8 @@ def seed(con, data):
                              active=coalesce(%s, people.active)""",
                         (p["id"], p["name"], p["party"], known.get("bioguide"), known.get("fr_slug"),
                          p.get("al") or [], wanted if wanted is not None else p["id"] in LAUNCH, wanted))
+            if p.get("bio"):                            # a one-line bio for people added after launch
+                cur.execute("update people set bio=%s where id=%s and coalesce(bio,'')=''", (p["bio"], p["id"]))
             cur.execute("delete from offices where person_id=%s", (p["id"],))
             for s in data["offices"].get(p["id"], []):
                 o = parse_office(s)

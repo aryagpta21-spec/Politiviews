@@ -42,6 +42,8 @@ PEOPLE = {
     "mjohnson": {"name": "Mike Johnson", "bioguide": "J000299"},
     "t000250":  {"name": "John Thune", "bioguide": "T000250"},
     "vance":    {"name": "JD Vance", "bioguide": "V000137", "vp": ("2025-01-20", "2029-01-20")},
+    "rubio":    {"name": "Marco Rubio", "bioguide": "R000595"},
+    "booker":   {"name": "Cory Booker", "bioguide": "B001288"},
     "r":        {"name": "Donald Trump", "president": [("2017-01-20", "2021-01-20"), ("2025-01-20", "2029-01-20")],
                  "fr_slug": "donald-trump"},
 }

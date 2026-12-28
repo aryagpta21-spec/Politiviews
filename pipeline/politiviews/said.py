@@ -5,7 +5,9 @@
 
 Steps (each one is cached, so reruns only do new work):
   1. list   - find documents where the person speaks, from the sources set for them in SAID_SOURCES:
-              presidential documents (GovInfo), the American Presidency Project, the Congressional Record.
+              presidential documents (GovInfo), the American Presidency Project, the Congressional Record,
+              their office's press releases and transcripts (press), and their own social media posts
+              on Truth Social and Bluesky (social.py).
   2. fetch  - download only documents not seen before (saved in data/said_cache/).
   3. mine   - quote_miner pulls short passages spoken by the person, sorts them by topic and ranks them.
               Every quote is an exact excerpt of its source.
@@ -31,7 +33,9 @@ import urllib.request
 from pathlib import Path
 
 from . import quote_miner as M
+from . import press as P
 from . import quote_sources as S
+from . import social as SM
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data" / "said_cache"
@@ -42,8 +46,10 @@ MODEL = "claude-haiku-5-5"
 # Who to collect, and where. Dates are ISO; "end": None means still in office.
 SAID_SOURCES = {
     "r": {"name": "Trump", "dcpd": [("2017-01-20", "2021-01-20"), ("2025-01-20", None)],
-          "app": None, "roles": [("2017-01-20", "2021-01-20", "As President, Trump"),
-                                 ("2025-01-20", None, "As President, Trump")]},
+          "app": None, "truth": ("107780257626128497", "realDonaldTrump"),
+          "roles": [("2017-01-20", "2021-01-20", "As President, Trump"),
+                    ("2021-01-20", "2025-01-20", "As a former President and candidate, Trump"),
+                    ("2025-01-20", None, "As President, Trump")]},
     "d": {"name": "Harris", "app": ("kamala-harris", ["THE VICE PRESIDENT", "VICE PRESIDENT HARRIS", "SENATOR HARRIS",
           "HARRIS", "THE VICE PRESIDENT-ELECT", "VICE PRESIDENT-ELECT HARRIS", "KAMALA HARRIS", "MS. HARRIS"]),
           "crec": "H001075", "crec_years": (2017, 2020),
@@ -56,13 +62,31 @@ SAID_SOURCES = {
               "roles": [("2023-01-03", "2025-01-10", "As a senator, Vance"), ("2025-01-20", None, "As Vice President, Vance")]},
     "schumer": {"name": "Schumer", "crec": "S000148", "roles": [("1999-01-03", None, "As a senator, Schumer")]},
     "t000250": {"name": "Thune", "crec": "T000250", "roles": [("2005-01-03", None, "As a senator, Thune")]},
-    "mjohnson": {"name": "Johnson", "crec": "J000299", "roles": [("2017-01-03", None, "As a House member, Johnson")]},
-    "jeffries": {"name": "Jeffries", "crec": "J000294", "roles": [("2013-01-03", None, "As a House member, Jeffries")]},
-    "aoc": {"name": "Ocasio-Cortez", "crec": "O000172", "roles": [("2019-01-03", None, "As a House member, Ocasio-Cortez")]},
+    "mjohnson": {"name": "Johnson", "crec": "J000299",
+                 "press": [("wordpress", "https://www.speaker.gov", ["Speaker Johnson", "Johnson", "Speaker Mike Johnson"],
+                            "Office of the Speaker (speaker.gov)", "the Speaker's office")],
+                 "roles": [("2017-01-03", "2023-10-25", "As a House member, Johnson"), ("2023-10-25", None, "As Speaker, Johnson")]},
+    "jeffries": {"name": "Jeffries", "crec": "J000294",
+                 "press": [("wordpress", "https://jeffries.house.gov", ["Jeffries", "Leader Jeffries", "Hakeem Jeffries"],
+                            "Office of Rep. Hakeem Jeffries (jeffries.house.gov)", "his office"),
+                           ("house_evo", "https://democraticleader.house.gov", ["Jeffries", "Leader Jeffries", "Hakeem Jeffries"],
+                            "Office of the Democratic Leader (democraticleader.house.gov)", "his office")],
+                 "roles": [("2013-01-03", "2023-01-03", "As a House member, Jeffries"), ("2023-01-03", None, "As House Democratic Leader, Jeffries")]},
+    "aoc": {"name": "Ocasio-Cortez", "crec": "O000172",
+            "press": [("house_evo", "https://ocasio-cortez.house.gov", ["Ocasio-Cortez", "AOC"],
+                       "Office of Rep. Alexandria Ocasio-Cortez (ocasio-cortez.house.gov)", "her office")],
+            "bluesky": ["aoc.bsky.social"],
+            "roles": [("2019-01-03", None, "As a House member, Ocasio-Cortez")]},
+    "rubio": {"name": "Rubio", "crec": "R000595", "crec_years": (2021, 2024),
+              "roles": [("2011-01-05", "2025-01-20", "As a senator, Rubio"), ("2025-01-21", None, "As Secretary of State, Rubio")]},
+    "booker": {"name": "Booker", "crec": "B001288",
+               "roles": [("2013-10-31", None, "As a senator, Booker")]},
 }
+SOCIAL_FROM = os.environ.get("PV_SOCIAL_FROM", str(dt.date.today().year - 2) + "-01-01")   # oldest social media post to collect
+PRESS_TRANSCRIPT = re.compile(r"press conference|remarks|joins|interview|transcript|floor|town hall|briefing|stakeout|op-ed|speech|address", re.I)
 CREC_FROM = os.environ.get("PV_CREC_FROM", str(dt.date.today().year - 1))   # first year of the Record to index for current members
 BAD_TITLE = re.compile(r"Press Secretary|Fact Sheet|Background|Readout|Advisory|Joint Statement|Statement by the White House", re.I)
-BAD_QUOTE = re.compile(r"(The Vice President's|Vice President \w+ will|The President will|The President's|\b(?:She|He) said:|^[\"“])")
+BAD_QUOTE = re.compile(r"(Speaker Johnson|Leader Jeffries|Congresswoman Ocasio|said Rep\.|\([RD]-[A-Z]{2}|\b[A-Z]{2}-\d{2}\)|^He has |^She has |The Vice President's|Vice President \w+ will|The President will|The President's|\b(?:She|He) said:|^[\"“])")
 
 
 # ---------------------------------------------------------------- downloading
@@ -271,12 +295,36 @@ def collect_docs(pid, cfg, log=print):
                 if x:
                     x["ctx"] = f"{role_for(cfg, d)} said this on the {'Senate' if '-PgS' in acc else 'House'} floor on {x['ds']}."
                     docs.append(x)
+    for kind, base, aliases, publisher, office in cfg.get("press", []):
+        try:
+            raw = P.wordpress(base, aliases, log=log) if kind == "wordpress" else P.house_evo(base, aliases, log=log)
+        except Exception as e:
+            log(f"  {cfg['name']}: {base} failed ({e!r})"); raw = []
+        log(f"  {cfg['name']}: {len(raw)} posts with their own words from {base}")
+        for r in raw:
+            try:
+                d = dt.date.fromisoformat((r.get("date") or "")[:10])
+            except ValueError:
+                continue
+            x = doc(cfg, r["url"], r["title"], d, r["paras"], publisher)
+            if x and not PRESS_TRANSCRIPT.search(r["title"]):
+                x["ctx"] = f"{role_for(cfg, d)} said this in a statement released by {office} on {x['ds']}."
+            if x:
+                docs.append(x)
+    who = lambda d: role_for(cfg, d)
+    if cfg.get("truth"):
+        acct, handle = cfg["truth"]
+        posts = _safe(SM.truth_posts, acct, handle, SOCIAL_FROM, CACHE / "social", log) or []
+        docs += SM.to_docs(posts, "Truth Social", "@" + handle, who, cfg["name"])
+    for handle in cfg.get("bluesky", []):
+        posts = _safe(SM.bsky_posts, handle, SOCIAL_FROM, CACHE / "social", log) or []
+        docs += SM.to_docs(posts, "Bluesky", "@" + handle, who, cfg["name"])
     return docs
 
 
 # ---------------------------------------------------------------- AI review (optional)
 REVIEW = """You help a nonpartisan student website show what a politician has said on a topic.
-Below are numbered quotes by {name}, each an exact excerpt from an official transcript, that a keyword search
+Below are numbered quotes by {name}, each an exact excerpt from an official transcript, statement or their own social media post, that a keyword search
 linked to the topic "{topic}". Choose up to {n} that best show {name}'s OWN position or record on this topic.
 Reject a quote if it: is mainly about a different topic; describes or mocks an opponent's views rather than stating
 their own; is a joke, greeting, thanks or tribute; is unclear without more context; or repeats another chosen quote.
