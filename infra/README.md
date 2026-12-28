@@ -60,7 +60,7 @@ cd ~/politiviews && git pull        # first time: chmod go-w ~ && git clone http
 | `infra/run-job.sh last` | show the log of the most recent job (such as last night's) without starting one |
 | `infra/run-job.sh daily` | run the nightly update now (only changed bills are reprocessed) |
 | `infra/run-job.sh daily-full` | the same, but rescan every bill |
-| `infra/run-job.sh weekly` | collect "Said" quotes now |
+| `infra/run-job.sh weekly` | collect "Said" quotes now; `infra/run-job.sh weekly r,aoc` limits it to those people |
 | `infra/run-job.sh refresh` | clear both sites' caches and reload every API answer |
 | `infra/run-job.sh test-alert` | fail on purpose, to check the failure email arrives |
 | `infra/run-job.sh setup` | fill an **empty** database (a new account, or after a reset); refuses if there are tables |

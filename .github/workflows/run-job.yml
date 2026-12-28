@@ -17,6 +17,10 @@ on:
           - refresh      # clear both sites' caches and reload every API answer
           - test-alert   # fail on purpose, to check the failure email
         default: last
+      people:
+        description: "weekly only: limit it to these people (ids separated by commas, like r,aoc); empty means everyone"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -53,9 +57,11 @@ jobs:
       - name: Run '${{ inputs.job }}'
         env:
           JOB: ${{ inputs.job }}
+          PEOPLE: ${{ inputs.people }}
         run: |
           set -o pipefail
-          infra/run-job.sh "$JOB" 2>&1 | tee "$RUNNER_TEMP/job.log"
+          if [ -n "$PEOPLE" ] && [ "$JOB" != weekly ]; then echo "::error::'people' only applies to the weekly job."; exit 1; fi
+          infra/run-job.sh "$JOB" ${PEOPLE:+"$PEOPLE"} 2>&1 | tee "$RUNNER_TEMP/job.log"
           {
             echo "## $JOB"
             echo '```'

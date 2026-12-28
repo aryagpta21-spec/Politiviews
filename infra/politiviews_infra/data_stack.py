@@ -44,14 +44,15 @@ ANTHROPIC_PARAM = "/politiviews/anthropic-api-key"    # optional: without it, no
 SITES_PATH = "/politiviews/sites"                     # each site stack writes its distribution ID and address here
 JOBS_IMAGE = "public.ecr.aws/docker/library/python:3.12-slim"
 
-# Download the repository and run the job runner. "$0" is the job name given as the container command.
+# Download the repository and run the job runner. "$0" is the job name given as the container command, and "$@" any
+# extra arguments (such as --full-scan, or --people r,aoc for the weekly job).
 BOOT = (
     "set -e; "
     "python -c \"import io,os,tarfile,urllib.request; "
     "tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(os.environ['PV_TARBALL'],timeout=120).read()))"
     ".extractall('/app',filter='data')\"; "
     "cd /app/*/ && pip install --quiet --no-cache-dir --disable-pip-version-check -r requirements.txt boto3 "
-    "&& exec python infra/jobs/run.py \"$0\""
+    "&& exec python infra/jobs/run.py \"$0\" \"$@\""
 )
 
 
