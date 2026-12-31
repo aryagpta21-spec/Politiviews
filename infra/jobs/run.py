@@ -83,8 +83,8 @@ end $$;
 """
 
 
-# The admin page may change position groups and settings, and nothing else.
-ADMIN_TABLES = ("stance_groups", "stance_members", "settings")
+# The admin page may change position groups (and which entries support them) and settings, and nothing else.
+ADMIN_TABLES = ("stance_groups", "stance_members", "settings", "entry_positions")
 SETTINGS_TABLE = """create table if not exists settings (
   key        text primary key,
   value      jsonb not null,

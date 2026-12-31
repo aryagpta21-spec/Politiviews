@@ -21,7 +21,7 @@ API_SRC = REPO / "infra" / "api"
 PIPELINE_PKG = REPO / "pipeline" / "politiviews"
 # Only the pipeline modules the read API and the admin database function use. Keeping the package this small means
 # a change to the rest of the pipeline (the jobs' code) doesn't change these functions or need a deploy.
-PIPELINE_MODULES = ("__init__.py", "store.py", "export_site.py", "settings.py", "stances.py")
+PIPELINE_MODULES = ("__init__.py", "store.py", "export_site.py", "settings.py", "stances.py", "positions.py")
 # typing-extensions is listed on purpose: psycopg only asks for it on Python < 3.13, and pip judges that by the Python
 # doing the packaging, not Lambda's 3.12, so it gets left out when packaging on a newer Python.
 PACKAGES = ["psycopg[binary]>=3.1,<4", "typing-extensions>=4.6", "requests>=2.31,<3"]

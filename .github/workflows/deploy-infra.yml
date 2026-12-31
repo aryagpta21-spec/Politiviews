@@ -18,6 +18,7 @@ on:
       - "pipeline/politiviews/export_site.py"
       - "pipeline/politiviews/settings.py"
       - "pipeline/politiviews/stances.py"
+      - "pipeline/politiviews/positions.py"
       - ".github/workflows/deploy-infra.yml"
   workflow_dispatch:
     inputs:

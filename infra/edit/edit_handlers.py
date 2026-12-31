@@ -439,15 +439,17 @@ def admin_handler(event, context=None):
             r = _db(op, **kw)
             return reply(200, r["result"]) if r.get("ok") else bad(r.get("error", "failed"))
         writes = {"/stances/save": "save_group", "/stances/delete": "delete_group",
+                  "/stances/approve": "approve_positions", "/stances/rewrite": "rewrite_positions",
                   "/stances/member": "set_member", "/stances/member/remove": "remove_member"}
         if method == "POST" and path in writes:
             b = body_of(event)
             ini = _initials(b)
-            kw = {k: b.get(k) for k in ("group", "id", "group_id", "person_id", "entry_ids") if k in b}
+            kw = {k: b.get(k) for k in ("group", "id", "group_id", "person_id", "entry_ids", "topic") if k in b}
             r = _db(writes[path], reviewer=ini, **kw)
             if not r.get("ok"):
                 return bad(r.get("error", "failed"))
-            target = str((b.get("group") or {}).get("id") or b.get("id") or b.get("group_id") or r["result"].get("id"))
+            target = str((b.get("group") or {}).get("id") or b.get("id") or b.get("group_id") or b.get("topic")
+                         or r["result"].get("id"))
             _audit(event, f"stance group: {writes[path].replace('_', ' ')}", target, ini,
                    {"detail": json.dumps(kw, default=str)[:1500]})
             _refresh_api()
