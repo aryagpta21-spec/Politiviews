@@ -32,7 +32,34 @@ MODEL = os.environ.get("PV_STANCE_MODEL", "claude-sonnet-5-5")
 PRICE = {"in": 3.0 / 1e6, "out": 15.0 / 1e6}     # rough USD per token, for the budget stop only; check current pricing
 MIN_MEMBERS = 2          # a "group" means at least two people say or do the same thing
 MAX_GROUPS = 8
-DID_PER_PERSON = 20      # strongest actions sent per person (votes, laws, orders); all quotes are sent
+DID_PER_PERSON = 20      # strongest actions sent per person (votes, laws, orders)
+SAID_PER_PERSON = 8      # clearest quotes sent per person; fewer words sent means a cheaper rebuild
+
+
+def quote_score(text, where=""):
+    """How clearly a quote states a position, by fixed rules (the same idea as the site's "key items"): a full
+    thought, a specific commitment or claim, and a speech or hearing rather than a fragment."""
+    t = text or ""
+    w = len(t.split())
+    s = 0.0
+    if 12 <= w <= 70:
+        s += 2
+    if re.search(r"\b(I will|we will|I'll|we must|must|should|I support|I oppose|we need to|my plan|our plan|veto|"
+                 r"sign|ban|cut|raise|lower|repeal|protect|end)\b", t, re.I):
+        s += 2
+    if re.search(r"\b(bill|law|act|Congress|percent|billion|million|tax|tariff)\b|\d", t, re.I):
+        s += 1
+    if re.search(r"debate|address|remarks|hearing|floor|interview|news conference", where or "", re.I):
+        s += 0.5
+    if t.rstrip().endswith("?"):
+        s -= 2
+    return s
+
+
+def top_quotes(rows, n=SAID_PER_PERSON):
+    """The n clearest quotes; ties go to the newer one (rows arrive newest first)."""
+    ranked = sorted(enumerate(rows), key=lambda x: (-quote_score(x[1].get("text"), x[1].get("where")), x[0]))
+    return [r for _, r in ranked[:n]]
 MAX_LABEL = 70
 PARTY_WORDS = r"\b(democrat\w*|republican\w*|gop|liberal\w*|conservative\w*|progressive\w*|maga|left[- ]wing|right[- ]wing)\b"
 LOADED_WORDS = r"\b(radical|extreme\w*|common[- ]sense|socialis\w*|fascis\w*|reckless|disastrous|failed|lies|lying|scam)\b"
@@ -203,6 +230,8 @@ def topic_inputs(con, topic):
         p = people.setdefault(r["person_id"], {"name": r["name"], "said": [], "did": []})
         if r["side"] == "said" or len(p["did"]) < DID_PER_PERSON:
             p[r["side"]].append(r)
+    for p in people.values():
+        p["said"] = top_quotes(p["said"])
     return (t["label"] if t else topic), subs, people
 
 

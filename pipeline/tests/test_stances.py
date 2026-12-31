@@ -69,3 +69,13 @@ def test_hash_changes_when_entries_change():
     _, t1 = S.make_refs(PEOPLE)
     _, t2 = S.make_refs({**PEOPLE, "b": {**PEOPLE["b"], "said": []}})
     assert S.input_hash(t1) != S.input_hash(t2)
+
+
+def test_only_the_clearest_quotes_are_sent():
+    from politiviews import stances
+    rows = [{"id": i, "text": "Thank you all so much for being here today, it is great to see you.", "where": ""} for i in range(10)]
+    rows.insert(3, {"id": 99, "text": "We must pass a law to cut prescription drug prices for every senior in America this year.",
+                    "where": "Remarks at a hearing"})
+    top = stances.top_quotes(rows)
+    assert len(top) == stances.SAID_PER_PERSON
+    assert top[0]["id"] == 99
