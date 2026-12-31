@@ -49,3 +49,10 @@ def test_prices_follow_the_model():
     usage = {"input_tokens": 1_000_000, "output_tokens": 0}
     assert P.price("claude-haiku-5-5", usage) == 1.0
     assert P.price("claude-sonnet-5-5", usage) == 3.0
+
+
+def test_subtopic_kept_only_when_listed():
+    text = json.dumps({"positions": [{"title": "Lower prescription drug prices", "description": "Cut what patients pay.", "subtopic": "Prescription drug prices"},
+                                     {"title": "Expand public health coverage", "description": "More people covered.", "subtopic": "Made up"}]})
+    kept, _ = P.parse_positions(text, ["Prescription drug prices", "Insurance coverage"])
+    assert [k["subtopic"] for k in kept] == ["Prescription drug prices", None]

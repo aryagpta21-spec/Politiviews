@@ -14,6 +14,12 @@ each time and produced labels so specific they fitted one or two people.
   3. Members: a person is in a position when at least one of their own entries supports it; those entries are the
      evidence the site links to. Recomputed from entry_positions, so an admin's corrections (on the Admin page) stay.
 
+  4. Check monthly: once a month per topic, the position-group model sees the statements added since the last check
+     (anonymous, as above) and the current positions, and may suggest at most two NEW broad positions for a clearly
+     different view several people now hold. Existing positions are never changed or removed by this; suggestions
+     wait for an admin like the first set, and only the topic's entries are re-checked against the new ones.
+
+Each position carries the subtopic it fits best (or none), so the site's subtopic filters keep working.
 Nothing is rewritten after that unless an admin edits a position or deletes a topic's positions (then they are
 written again on the next run).
 
@@ -48,13 +54,34 @@ Rules for every position:
 - Neutral: no party names, ideologies or loaded words; describe the position the way its supporters would accept.
 - Clearly different from the others. Together they should cover the main range of views, including opposing ones.
 - A short neutral description (at most 25 words) saying what holding the position means.
+- subtopic: the one subtopic listed above that the position fits best, or null if it spans several.
 
 Below is a sample of real statements and actions on this topic, with names removed, to show the range of views.
 Do not copy their specifics.
 
 {sample}
 
-Reply with JSON only: {{"positions": [{{"title": "...", "description": "..."}}]}}"""
+Reply with JSON only: {{"positions": [{{"title": "...", "description": "...", "subtopic": "... or null"}}]}}"""
+
+CHECK_PROMPT = """You are helping a strictly nonpartisan student website keep its fixed list of positions on a topic.
+
+Topic: {topic}
+Subtopics: {subtopics}
+
+Current positions (these stay as they are):
+{positions}
+
+Below are statements and actions on this topic added recently, with names removed.
+
+{sample}
+
+Is there a clearly DIFFERENT broad position, held by several of these statements, that none of the current
+positions covers? Most of the time the answer is no. Suggest at most 2, following the same rules as the current ones:
+at most {words} words, starting with a verb, broad (never about one bill, event, date, person or place), neutral
+(no party names, ideologies or loaded words), plus a neutral description (at most 25 words) and the best subtopic.
+
+Reply with JSON only: {{"positions": []}} or {{"positions": [{{"title": "...", "description": "...", "subtopic": "... or null"}}]}}"""
+CHECK_EVERY_DAYS = 30
 
 SORT_PROMPT = """Topic: {topic}
 
@@ -107,7 +134,7 @@ def check_position(title):
     return None
 
 
-def parse_positions(text):
+def parse_positions(text, subtopics=()):
     m = re.search(r"\{.*\}", text or "", re.S)
     try:
         items = json.loads(m.group(0)).get("positions") or [] if m else []
@@ -124,7 +151,8 @@ def parse_positions(text):
         if re.search(stances.PARTY_WORDS + "|" + stances.LOADED_WORDS, desc, re.I):
             desc = ""
         seen.add(title.lower())
-        kept.append({"title": title, "description": desc})
+        sub = p.get("subtopic")
+        kept.append({"title": title, "description": desc, "subtopic": sub if sub in subtopics else None})
     return kept[:MAX_POSITIONS], rejected
 
 
@@ -198,7 +226,7 @@ def write_positions(con, topic, key, model, log=print, dry_run=False):
         log(f"{topic}: would send {len(prompt):,} characters to write positions")
         return 0.0
     reply, usd = ask(key, model, prompt)
-    kept, rejected = parse_positions(reply)
+    kept, rejected = parse_positions(reply, subs)
     for t, why in rejected:
         log(f"  position dropped ({t}): {why}")
     if len(kept) < 2:
@@ -208,12 +236,86 @@ def write_positions(con, topic, key, model, log=print, dry_run=False):
         cur.execute("delete from entry_positions where topic_key=%s", (topic,))    # sorted against older positions
         for i, p in enumerate(kept):
             # Hidden until an admin approves them; the topic's old groups stay on the site until then.
-            cur.execute("""insert into stance_groups(topic_key, title, description, sort, label, hidden, model, fixed)
-                           values (%s,%s,%s,%s,'ai_unreviewed',true,%s,true)""", (topic, p["title"], p["description"], i, model))
+            cur.execute("""insert into stance_groups(topic_key, subtopic, title, description, sort, label, hidden, model, fixed)
+                           values (%s,%s,%s,%s,%s,'ai_unreviewed',true,%s,true)""",
+                        (topic, p["subtopic"], p["title"], p["description"], i, model))
+        _checked(cur, topic)
     con.commit()
     log(f"{topic}: {len(kept)} positions written, waiting for approval: " + "; ".join(p["title"] for p in kept) +
         f" (about ${usd:.3f})")
     return usd
+
+
+def _checked(cur, topic):
+    cur.execute("""insert into position_checks(topic_key, checked_at) values (%s, now())
+                   on conflict (topic_key) do update set checked_at=now()""", (topic,))
+
+
+def check_due(cur, topic):
+    """True when the topic's approved positions haven't been checked for missing views for CHECK_EVERY_DAYS."""
+    cur.execute("select exists(select 1 from stance_groups where topic_key=%s and fixed and approved_at is not null) as a",
+                (topic,))
+    if not cur.fetchone()["a"]:
+        return False                             # nothing approved yet: nothing to check
+    cur.execute("select checked_at from position_checks where topic_key=%s", (topic,))
+    row = cur.fetchone()
+    if not row:
+        _checked(cur, topic)                     # topics written before checks existed start counting now
+        return False
+    cur.execute("select %s::timestamptz < now() - make_interval(days => %s) as due", (row["checked_at"], CHECK_EVERY_DAYS))
+    return cur.fetchone()["due"]
+
+
+def monthly_check(con, topic, key, model, log=print, dry_run=False):
+    """Suggest new broad positions for views the current ones miss. Never changes existing ones. Returns USD."""
+    with con.cursor() as cur:
+        pos = fixed_positions(cur, topic)
+        cur.execute("select checked_at from position_checks where topic_key=%s", (topic,))
+        since = cur.fetchone()["checked_at"]
+        cur.execute("""select e.person_id, e.side, e.kind, e.text, p.name from entries e join people p on p.id=e.person_id
+                       where e.topic_key=%s and not e.hidden and e.created_at > %s order by e.id desc limit 120""",
+                    (topic, since))
+        rows = cur.fetchall()
+        cur.execute("select label from topics where key=%s", (topic,))
+        label = (cur.fetchone() or {}).get("label", topic)
+        cur.execute("select name from subtopics where topic_key=%s order by sort, name", (topic,))
+        subs = [r["name"] for r in cur.fetchall()]
+    if len({r["person_id"] for r in rows}) < 2:
+        with con.cursor() as cur:
+            _checked(cur, topic)
+        con.commit()
+        log(f"{topic}: monthly check: too little new to look at; positions unchanged")
+        return 0.0
+    people = {}
+    for r in rows:
+        people.setdefault(r["person_id"], {"name": r["name"], "said": [], "did": []})[r["side"]].append(r)
+    sample = sample_text(people)
+    if dry_run:
+        log(f"{topic}: would run the monthly check on {len(rows)} new entries")
+        return 0.0
+    prompt = CHECK_PROMPT.format(topic=label, subtopics=", ".join(subs) or "none", words=MAX_WORDS, sample=sample,
+                                 positions="\n".join(f"- {p['title']}" for p in pos))
+    reply, usd = ask(key, model, prompt, max_tokens=800)
+    kept, rejected = parse_positions(reply, subs)
+    have = {p["title"].lower() for p in pos}
+    kept = [k for k in kept if k["title"].lower() not in have][:2]
+    for t, why in rejected:
+        log(f"  suggestion dropped ({t}): {why}")
+    new_ids = []
+    with con.cursor() as cur:
+        for k in kept:
+            cur.execute("""insert into stance_groups(topic_key, subtopic, title, description, sort, label, hidden, model, fixed)
+                           values (%s,%s,%s,%s,99,'ai_unreviewed',true,%s,true) returning id""",
+                        (topic, k["subtopic"], k["title"], k["description"], model))
+            new_ids.append(cur.fetchone()["id"])
+        _checked(cur, topic)
+    con.commit()
+    if not kept:
+        log(f"{topic}: monthly check: current positions still cover the views; unchanged (about ${usd:.3f})")
+        return usd
+    log(f"{topic}: monthly check suggested {len(kept)} new position(s), waiting for approval: "
+        + "; ".join(k["title"] for k in kept) + f" (about ${usd:.3f})")
+    return usd + sort_entries(con, topic, key, _summary_model(), 1.0, log, dry_run, only=new_ids)
 
 
 def unsorted_entries(cur, topic):
@@ -225,11 +327,20 @@ def unsorted_entries(cur, topic):
     return cur.fetchall()
 
 
-def sort_entries(con, topic, key, model, budget_left, log=print, dry_run=False):
-    """Classify the topic's unchecked entries against its positions. Returns USD spent."""
+def sort_entries(con, topic, key, model, budget_left, log=print, dry_run=False, only=None):
+    """Classify the topic's unchecked entries against its positions. Returns USD spent.
+    only: position ids; then every checked entry of the topic is checked against just those positions, and any
+    match is added to what it already supports (nothing else about it changes)."""
     with con.cursor() as cur:
         pos = fixed_positions(cur, topic)
-        rows = unsorted_entries(cur, topic)
+        if only:
+            pos = [p for p in pos if p["id"] in set(only)]
+            cur.execute("""select e.id, e.person_id, e.side, e.kind, e.text, e.status from entries e
+                           join entry_positions ep on ep.entry_id=e.id where e.topic_key=%s and not e.hidden
+                           and ep.model <> 'admin' order by e.id""", (topic,))
+            rows = cur.fetchall()
+        else:
+            rows = unsorted_entries(cur, topic)
         cur.execute("select label from topics where key=%s", (topic,))
         t = cur.fetchone()
     if not pos or not rows:
@@ -257,8 +368,13 @@ def sort_entries(con, topic, key, model, budget_left, log=print, dry_run=False):
                 if i not in got:
                     continue                             # not answered: stays unchecked and is retried
                 ids = [pos[n - 1]["id"] for n in got[i]]
-                cur.execute("""insert into entry_positions(entry_id, topic_key, group_ids, model) values (%s,%s,%s,%s)
-                               on conflict (entry_id) do nothing""", (r["id"], topic, ids, model))
+                if only:
+                    if ids:
+                        cur.execute("""update entry_positions set group_ids = array(select distinct unnest(group_ids || %s::bigint[]))
+                                       where entry_id=%s""", (ids, r["id"]))
+                else:
+                    cur.execute("""insert into entry_positions(entry_id, topic_key, group_ids, model) values (%s,%s,%s,%s)
+                                   on conflict (entry_id) do nothing""", (r["id"], topic, ids, model))
                 done += 1
         con.commit()
     log(f"{topic}: {done} entries sorted into {len(pos)} positions (about ${spent:.3f})")
@@ -315,6 +431,15 @@ def update(con, budget, topics=None, dry_run=False, log=print):
             usd = sort_entries(con, t, key, sort_model, left, log, dry_run)
             if usd:
                 store.log_spend(con, "sort positions", sort_model, usd)
+            if has:
+                with con.cursor() as cur:
+                    due = check_due(cur, t)
+                con.commit()
+                if due:
+                    u2 = monthly_check(con, t, key, write_model, log, dry_run)
+                    if u2:
+                        store.log_spend(con, "position check", write_model, u2)
+                        usd = (usd or 0) + u2
             if not dry_run:
                 refresh_members(con, t)
                 changed += 1 if usd else 0
