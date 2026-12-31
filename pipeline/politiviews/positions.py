@@ -95,12 +95,16 @@ zero or one position.
 
 {items}
 
-Reply with JSON only, every item number as a key: {{"1": [2], "2": [], "3": [1, 4]}}"""
+Reply with only the JSON object: every item number as a key, nothing before or after it, no explanations or
+reasoning. Example: {{"1": [2], "2": [], "3": [1, 4]}}"""
 
 
 def price(model, usage):
     pin, pout = next((v for k, v in PRICES.items() if k in (model or "")), PRICES["sonnet"])
     return usage.get("input_tokens", 0) * pin / 1e6 + usage.get("output_tokens", 0) * pout / 1e6
+
+
+LAST_STOP = None       # why the last reply ended ("max_tokens" means it was cut off)
 
 
 def ask(key, model, prompt, max_tokens=2000):
@@ -117,6 +121,8 @@ def ask(key, model, prompt, max_tokens=2000):
         if not r.ok:
             raise RuntimeError(f"API error {r.status_code}: {r.text[:300]}")
         j = r.json()
+        global LAST_STOP
+        LAST_STOP = j.get("stop_reason")
         return "".join(c.get("text", "") for c in j.get("content", []) if c.get("type") == "text"), price(model, j.get("usage", {}))
     raise RuntimeError("API busy; try again later")
 
@@ -195,7 +201,10 @@ def parse_sort(text, n_items, n_positions):
     except ValueError:
         raw = None
     if not isinstance(raw, dict):
-        return None
+        # Cut off, or wrapped in other text: keep every complete "number": [numbers] pair (the last one wins).
+        raw = {k: re.findall(r"\d+", v) for k, v in re.findall(r'"(\d+)"\s*:\s*\[([\d,\s]*)\]', text or "")}
+        if not raw:
+            return None
     out = {}
     for k, v in raw.items():
         try:
@@ -349,8 +358,11 @@ def sort_entries(con, topic, key, model, budget_left, log=print, dry_run=False, 
     if dry_run:
         log(f"{topic}: would sort {len(rows)} entries into {len(pos)} positions")
         return 0.0
-    spent, done = 0.0, 0
+    spent, done, bad = 0.0, 0, 0
     for start in range(0, len(rows), BATCH):
+        if bad >= 2:
+            log(f"{topic}: stopped after 2 unreadable replies, so a problem can't run up costs; the rest wait")
+            break
         if spent >= budget_left:
             log(f"{topic}: budget reached; {len(rows) - done} entries left for the next run")
             break
@@ -361,8 +373,12 @@ def sort_entries(con, topic, key, model, budget_left, log=print, dry_run=False, 
         spent += usd
         got = parse_sort(reply, len(batch), len(pos))
         if got is None:
-            log(f"{topic}: couldn't read the sorting reply; those entries will be tried again next run")
+            log(f"{topic}: couldn't read the sorting reply ({LAST_STOP}; starts {(reply or '')[:120]!r}); "
+                "those entries will be tried again next run")
+            bad += 1
             continue
+        if len(got) < len(batch):
+            log(f"{topic}: the sorting reply answered {len(got)} of {len(batch)} items ({LAST_STOP}); the rest wait")
         with con.cursor() as cur:
             for i, r in enumerate(batch, 1):
                 if i not in got:
