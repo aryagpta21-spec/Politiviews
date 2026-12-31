@@ -56,3 +56,9 @@ def test_subtopic_kept_only_when_listed():
                                      {"title": "Expand public health coverage", "description": "More people covered.", "subtopic": "Made up"}]})
     kept, _ = P.parse_positions(text, ["Prescription drug prices", "Insurance coverage"])
     assert [k["subtopic"] for k in kept] == ["Prescription drug prices", None]
+
+
+def test_sort_reply_cut_off_or_wrapped():
+    cut = 'Here you go:\n```json\n{"1": [2], "2": [], "3": [1, 4], "4": [3'
+    assert P.parse_sort(cut, 5, 4) == {1: [2], 2: [], 3: [1, 4]}
+    assert P.parse_sort("I can't do that.", 5, 4) is None
