@@ -3,7 +3,7 @@
 #   infra/run-job.sh refresh   clear the sites' caches and load every API answer once
 #   infra/run-job.sh daily     run the nightly update now (only changed bills are reprocessed)
 #   infra/run-job.sh daily-full    the same, but rescan every bill
-#   infra/run-job.sh weekly    collect Said quotes now
+#   infra/run-job.sh weekly    collect Said quotes now (add people to limit it: infra/run-job.sh weekly r,aoc)
 #   infra/run-job.sh setup     fill an empty Aurora from the repository (a new account, or after a reset)
 #   infra/run-job.sh test-alert    a job that fails on purpose, to check the failure email arrives
 #   infra/run-job.sh last      show the log of the most recent job (e.g. last night's) without starting one
@@ -28,7 +28,14 @@ if [ "$job" = last ]; then
 fi
 
 case "$job" in
-  weekly) task=$(out WeeklyTaskArn); overrides='{}' ; prefix=weekly/job ;;
+  weekly) task=$(out WeeklyTaskArn); prefix=weekly/job
+          people="${2:-}"
+          if [ -n "$people" ]; then
+            [[ "$people" =~ ^[a-z0-9_-]+(,[a-z0-9_-]+)*$ ]] || { echo "People must be ids separated by commas, like r,aoc"; exit 1; }
+            overrides="{\"containerOverrides\":[{\"name\":\"job\",\"command\":[\"weekly\",\"--people\",\"$people\"]}]}"
+          else
+            overrides='{}'
+          fi ;;
   daily)  task=$(out DailyTaskArn);  overrides='{}' ; prefix=daily/job ;;
   daily-full) task=$(out DailyTaskArn); overrides='{"containerOverrides":[{"name":"job","command":["daily","--full-scan"]}]}'; prefix=daily/job ;;
   *)      task=$(out DailyTaskArn);  overrides="{\"containerOverrides\":[{\"name\":\"job\",\"command\":[\"$job\"]}]}"; prefix=daily/job ;;
