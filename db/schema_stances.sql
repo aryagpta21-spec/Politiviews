@@ -33,7 +33,27 @@ create table if not exists stance_topics (   -- when each topic was last grouped
   built_at   timestamptz not null default now()
 );
 
+-- Fixed, broad positions (politiviews.positions): written once per topic, approved by an admin, never regrouped.
+alter table stance_groups add column if not exists fixed boolean not null default false;
+alter table stance_groups add column if not exists approved_at timestamptz;   -- set when an admin approves a broad position
+
+create table if not exists entry_positions (  -- which fixed positions each entry supports (checked once per entry)
+  entry_id   bigint primary key references entries(id) on delete cascade,
+  topic_key  text   not null references topics(key) on delete cascade,
+  group_ids  bigint[] not null default '{}',  -- empty: checked, supports none
+  model      text,                            -- the model that sorted it, or 'admin' for a correction
+  checked_at timestamptz not null default now()
+);
+create index if not exists entry_positions_topic on entry_positions(topic_key);
+
+create table if not exists position_checks (  -- when each topic's positions were last checked for missing views (monthly)
+  topic_key  text primary key references topics(key) on delete cascade,
+  checked_at timestamptz not null default now()
+);
+
 -- Same lock as the other tables: the browser's public key can't read or write these.
 alter table stance_groups  enable row level security;
 alter table stance_members enable row level security;
 alter table stance_topics  enable row level security;
+alter table entry_positions enable row level security;
+alter table position_checks enable row level security;

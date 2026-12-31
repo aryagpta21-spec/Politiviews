@@ -65,7 +65,9 @@ def load_stances(con):
         cur.execute("""select g.*, coalesce(json_agg(json_build_object('person', m.person_id, 'ids', m.entry_ids))
                          filter (where m.person_id is not null), '[]') as members
                        from stance_groups g left join stance_members m on m.group_id = g.id
-                       where not g.hidden group by g.id order by g.topic_key, g.sort, g.id""")
+                       where not g.hidden group by g.id
+                       having count(m.person_id) > 0        -- a position nobody holds yet isn't shown
+                       order by g.topic_key, g.sort, g.id""")
         return cur.fetchall()
 
 

@@ -21,7 +21,7 @@ from . import actions as A
 from . import bulkcache
 from . import settings
 from . import glossary
-from . import stances
+from . import positions
 from . import store
 from . import summarize as SUM
 
@@ -124,7 +124,8 @@ def main():
     budget = settings.apply(con)["monthly_budget_usd"]       # Admin page > Settings
     stats = {"new_actions": collect_actions(con, a.bulk, full=a.full_scan)}
     stats["new_summaries"] = 0 if a.no_ai else summarize_new(con, a.bulk, budget)
-    stats["position_topics_rebuilt"] = 0 if a.no_ai else stances.update(con, budget)
+    # Fixed broad positions: written once per topic, then only new entries are sorted into them (positions.py).
+    stats["position_topics_updated"] = 0 if a.no_ai else positions.update(con, budget)
     if a.no_ai:
         glossary.seed(con)
         stats["glossary_candidates"] = glossary.find_candidates(con)

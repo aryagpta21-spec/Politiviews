@@ -1,5 +1,9 @@
 """Group people who take the same position on a topic ("By position" view on the site).
 
+NOTE: the nightly job no longer regroups topics this way. It uses fixed, broad positions (positions.py), written once
+per topic and approved by an admin. This module still provides the shared checks (check_label, topic_inputs) and can
+be run by hand.
+
 Example: on Economy, everyone whose own words or official actions say tax cuts should go to the middle class rather than
 the wealthy goes in one group, and everyone who calls for making the 2017 tax cuts permanent goes in another.
 

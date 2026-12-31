@@ -55,7 +55,7 @@ def stances(cur, ev):
     people = cur.fetchall()
     topic = ev.get("topic") or (topics[0]["key"] if topics else None)
     cur.execute("""select g.id, g.topic_key, g.subtopic, g.title, g.description, g.sort, g.label, g.reviewer,
-                          g.reviewed_at, g.hidden, g.model,
+                          g.reviewed_at, g.hidden, g.model, g.fixed, g.approved_at,
                           coalesce(json_agg(json_build_object('person', m.person_id, 'ids', m.entry_ids)
                                    order by m.person_id) filter (where m.person_id is not null), '[]') as members
                    from stance_groups g left join stance_members m on m.group_id = g.id
@@ -97,10 +97,18 @@ def save_group(cur, ev):
     cur.execute("select 1 from topics where key=%s", (topic,))
     if not cur.fetchone():
         raise Bad("Unknown topic.")
+    # In a topic with broad positions, a new one is one of them: the topic's entries are sorted again (cheaply) so
+    # the new position gets its people. Corrections an admin made are kept.
+    cur.execute("select exists(select 1 from stance_groups where topic_key=%s and fixed) as f", (topic,))
+    fixed = cur.fetchone()["f"]
     cur.execute("""insert into stance_groups(topic_key, subtopic, title, description, sort, label, hidden, reviewer,
-                   reviewed_at, model) values (%s,%s,%s,%s,%s,%s,%s,%s,now(),'human') returning id""",
-                (topic, sub, title, desc, sort, label, hidden, reviewer))
-    return {"id": cur.fetchone()["id"]}
+                   reviewed_at, model, fixed, approved_at) values (%s,%s,%s,%s,%s,%s,%s,%s,now(),'human',%s,
+                   case when %s then now() end) returning id""",
+                (topic, sub, title, desc, sort, label, hidden, reviewer, fixed, fixed))
+    gid = cur.fetchone()["id"]
+    if fixed:
+        cur.execute("delete from entry_positions where topic_key=%s and model <> 'admin'", (topic,))
+    return {"id": gid}
 
 
 def delete_group(cur, ev):
@@ -120,6 +128,48 @@ def _touch(cur, gid, reviewer):
     return row["topic_key"]
 
 
+def _is_fixed(cur, gid):
+    cur.execute("select fixed, topic_key from stance_groups where id=%s", (gid,))
+    row = cur.fetchone()
+    if not row:
+        raise Bad("That group no longer exists.")
+    return row["fixed"], row["topic_key"]
+
+
+def _refresh(cur, topic):
+    from politiviews import positions
+    cur.connection.commit()
+    positions.refresh_members(cur.connection, topic)
+
+
+def approve_positions(cur, ev):
+    """Show the topic's waiting broad positions on the site and remove its old, regrouped ones.
+    Positions approved before (and any an admin hid) are left as they are."""
+    topic = str(ev.get("topic") or "")
+    reviewer = str(ev.get("reviewer") or "admin")[:40]
+    cur.execute("select count(*) as n from stance_groups where topic_key=%s and fixed and approved_at is null", (topic,))
+    if not cur.fetchone()["n"]:
+        raise Bad("This topic has no new positions to approve yet.")
+    cur.execute("delete from stance_groups where topic_key=%s and not fixed", (topic,))
+    old = cur.rowcount
+    cur.execute("""update stance_groups set hidden=false, approved_at=now(), label=case when label='ai_unreviewed'
+                   then 'ai_verified' else label end, reviewer=%s, reviewed_at=now()
+                   where topic_key=%s and fixed and approved_at is null""", (reviewer, topic))
+    return {"approved": cur.rowcount, "old_removed": old}
+
+
+def rewrite_positions(cur, ev):
+    """Throw away the topic's waiting positions. Before any are approved, the next nightly job writes a new set;
+    after that, waiting ones are monthly suggestions, and throwing them away just dismisses them."""
+    topic = str(ev.get("topic") or "")
+    cur.execute("select count(*) as n from stance_groups where topic_key=%s and fixed and approved_at is not null", (topic,))
+    approved = cur.fetchone()["n"]
+    cur.execute("delete from stance_groups where topic_key=%s and fixed and approved_at is null", (topic,))
+    if not approved:
+        cur.execute("delete from entry_positions where topic_key=%s", (topic,))
+    return {"ok": True, "dismissed": bool(approved)}
+
+
 def set_member(cur, ev):
     gid, person = int(ev.get("group_id") or 0), str(ev.get("person_id") or "")
     try:
@@ -133,15 +183,35 @@ def set_member(cur, ev):
     found = {r["id"] for r in cur.fetchall()}
     if found != set(ids):
         raise Bad("Entries " + ", ".join(map(str, sorted(set(ids) - found))) + " aren't this person's on this topic.")
+    fixed, _ = _is_fixed(cur, gid)
+    if fixed:
+        # A correction to the sorting: these entries support the position, the person's others don't.
+        cur.execute("select id from entries where person_id=%s and topic_key=%s", (person, topic))
+        for (eid,) in [(r["id"],) for r in cur.fetchall()]:
+            add = eid in found
+            cur.execute("""insert into entry_positions(entry_id, topic_key, group_ids, model)
+                           values (%s,%s,case when %s then array[%s]::bigint[] else '{}' end,'admin')
+                           on conflict (entry_id) do update set model='admin', checked_at=now(), group_ids =
+                             case when %s then array(select distinct unnest(entry_positions.group_ids || array[%s]::bigint[]))
+                                  else array_remove(entry_positions.group_ids, %s) end""",
+                        (eid, topic, add, gid, add, gid, gid))
+        _refresh(cur, topic)
+        return {"ok": True}
     cur.execute("""insert into stance_members(group_id, person_id, entry_ids) values (%s,%s,%s)
                    on conflict (group_id, person_id) do update set entry_ids=excluded.entry_ids""", (gid, person, ids))
     return {"ok": True}
 
 
 def remove_member(cur, ev):
-    gid = int(ev.get("group_id") or 0)
-    _touch(cur, gid, str(ev.get("reviewer") or "admin")[:40])
-    cur.execute("delete from stance_members where group_id=%s and person_id=%s", (gid, str(ev.get("person_id") or "")))
+    gid, person = int(ev.get("group_id") or 0), str(ev.get("person_id") or "")
+    topic = _touch(cur, gid, str(ev.get("reviewer") or "admin")[:40])
+    fixed, _ = _is_fixed(cur, gid)
+    if fixed:                                    # none of their entries support it (kept, so it isn't re-sorted)
+        cur.execute("""update entry_positions set group_ids=array_remove(group_ids, %s), model='admin', checked_at=now()
+                       where topic_key=%s and entry_id in (select id from entries where person_id=%s)""", (gid, topic, person))
+        _refresh(cur, topic)
+        return {"ok": True}
+    cur.execute("delete from stance_members where group_id=%s and person_id=%s", (gid, person))
     return {"ok": True}
 
 
@@ -159,9 +229,9 @@ def save_settings(cur, ev):
     return {"saved": clean}
 
 
-OPS = {"settings": get_settings, "save_settings": save_settings, "spend": spend, "stances": stances, "entries": entries, "save_group": save_group, "delete_group": delete_group,
+OPS = {"approve_positions": approve_positions, "rewrite_positions": rewrite_positions, "settings": get_settings, "save_settings": save_settings, "spend": spend, "stances": stances, "entries": entries, "save_group": save_group, "delete_group": delete_group,
        "set_member": set_member, "remove_member": remove_member}
-WRITES = {"save_settings", "save_group", "delete_group", "set_member", "remove_member"}
+WRITES = {"approve_positions", "rewrite_positions", "save_settings", "save_group", "delete_group", "set_member", "remove_member"}
 
 
 def handler(event, context=None):
