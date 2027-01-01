@@ -191,6 +191,42 @@ def cache_put(before):
     log(f"bill files saved to the cache: {sent} new or changed")
 
 
+SAID_CACHE = PIPELINE.parent / "data" / "said_cache"
+SAID_KEY = "said_cache.tar.gz"
+
+
+def said_cache_get():
+    """Bring back the weekly job's downloaded documents (transcripts, releases, posts), so only new ones are fetched."""
+    bucket = os.environ.get("PV_CACHE_BUCKET")
+    if not bucket:
+        return
+    import tarfile
+    import boto3
+    tmp = Path("/tmp") / SAID_KEY
+    try:
+        boto3.client("s3").download_file(bucket, SAID_KEY, str(tmp))
+    except Exception:
+        log("no saved Said downloads yet; this run downloads everything")
+        return
+    SAID_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(tmp) as t:
+        t.extractall(SAID_CACHE.parent, filter="data")
+    log(f"Said downloads from the cache: {sum(1 for _ in SAID_CACHE.rglob('*') if _.is_file())} files")
+
+
+def said_cache_put():
+    bucket = os.environ.get("PV_CACHE_BUCKET")
+    if not bucket or not SAID_CACHE.exists():
+        return
+    import tarfile
+    import boto3
+    tmp = Path("/tmp") / SAID_KEY
+    with tarfile.open(tmp, "w:gz") as t:
+        t.add(SAID_CACHE, arcname=SAID_CACHE.name)
+    boto3.client("s3").upload_file(str(tmp), bucket, SAID_KEY)
+    log(f"Said downloads saved to the cache ({tmp.stat().st_size // 1_000_000} MB)")
+
+
 def site_fingerprint(url):
     """Hash of what the read API serves (politiviews.export_site.fingerprint), or None if it can't be worked out."""
     try:
@@ -287,7 +323,11 @@ def main():
             finally:
                 cache_put(cached)
         else:
-            run_pipeline(["politiviews.said", *sys.argv[2:]], url)
+            said_cache_get()
+            try:
+                run_pipeline(["politiviews.said", *sys.argv[2:]], url)
+            finally:
+                said_cache_put()
         ensure_api_user(url)        # new tables get read access too
         after = site_fingerprint(url)
         changed = before is None or after is None or before != after

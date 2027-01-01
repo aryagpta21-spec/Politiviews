@@ -93,7 +93,8 @@ The Claude-hosted PolitiViews artifact is only a sketchpad for trying ideas. It 
 - **Add or remove a person:**
   - Add them to `db/seed.json` with `"active": true` (or set `"active": false` to stop collecting).
   - Add their Congress IDs to `PEOPLE` in `pipeline/politiviews/actions.py`, and their sources to `SAID_SOURCES` in
-    `said.py` (Congressional Record, press releases, Truth Social or Bluesky; see SAID.md). An optional `"bio"` in
+    `said.py` and their full name to `TV_NAMES` (Congressional Record, office website, Truth Social or Bluesky;
+    State Department and Sunday-show transcripts are read for everyone; see SAID.md). An optional `"bio"` in
     `db/seed.json` gives them a one-line summary.
   - Merge. The next nightly job fills them in.
 - **Run a job now or see last night's log:** **Actions → Run a job** in GitHub (or ask Claude).
