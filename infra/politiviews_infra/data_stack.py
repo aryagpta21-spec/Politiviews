@@ -103,7 +103,8 @@ class DataStack(cdk.Stack):
                                   operating_system_family=ecs.OperatingSystemFamily.LINUX)
         stack = cdk.Stack.of(self)
 
-        # GovInfo bill files kept between nightly runs (about 230 MB, under a cent a month). Only a cache: anything
+        # GovInfo bill files kept between nightly runs (about 230 MB, under a cent a month), and the weekly job's
+        # downloaded documents (one archive). Only a cache: anything
         # missing is downloaded again, so files untouched for 60 days are dropped.
         cache = s3.Bucket(
             self, "JobsCache", block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
@@ -139,7 +140,7 @@ class DataStack(cdk.Stack):
             return td
 
         daily = job_task("Daily", "daily", use_cache=True)
-        weekly = job_task("Weekly", "weekly", cpu=2048, memory=4096)
+        weekly = job_task("Weekly", "weekly", cpu=2048, memory=4096, use_cache=True)   # keeps its downloads too
 
         for name, td, cron in (("Daily", daily, scheduler.ScheduleExpression.cron(minute="17", hour="10")),
                                ("Weekly", weekly, scheduler.ScheduleExpression.cron(minute="41", hour="9",

@@ -7,7 +7,8 @@ Steps (each one is cached, so reruns only do new work):
   1. list   - find documents where the person speaks, from the sources set for them in SAID_SOURCES:
               presidential documents (GovInfo), the American Presidency Project, the Congressional Record,
               their office's press releases and transcripts (press), and their own social media posts
-              on Truth Social and Bluesky (social.py).
+              on Truth Social and Bluesky (social.py), the State Department's transcripts of the Secretary
+              (transcripts.state_gov), and Sunday-show transcripts for everyone (transcripts.sunday_shows).
   2. fetch  - download only documents not seen before (saved in data/said_cache/).
   3. mine   - quote_miner pulls short passages spoken by the person, sorts them by topic and ranks them.
               Every quote is an exact excerpt of its source.
@@ -36,6 +37,7 @@ from . import quote_miner as M
 from . import press as P
 from . import quote_sources as S
 from . import social as SM
+from . import transcripts as T
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data" / "said_cache"
@@ -60,8 +62,14 @@ SAID_SOURCES = {
     "vance": {"name": "Vance", "app": ("jd-vance", ["THE VICE PRESIDENT", "VICE PRESIDENT VANCE", "SENATOR VANCE", "VANCE",
               "JD VANCE", "J.D. VANCE"]), "crec": "V000137", "crec_years": (2023, 2024),
               "roles": [("2023-01-03", "2025-01-10", "As a senator, Vance"), ("2025-01-20", None, "As Vice President, Vance")]},
-    "schumer": {"name": "Schumer", "crec": "S000148", "roles": [("1999-01-03", None, "As a senator, Schumer")]},
-    "t000250": {"name": "Thune", "crec": "T000250", "roles": [("2005-01-03", None, "As a senator, Thune")]},
+    "schumer": {"name": "Schumer", "crec": "S000148",
+                "press": [("senate_rs", "https://www.schumer.senate.gov", ["Schumer", "Chuck Schumer", "Leader Schumer"],
+                           "Office of Sen. Chuck Schumer (schumer.senate.gov)", "his office", {"section": "/newsroom/press-releases"})],
+                "roles": [("1999-01-03", None, "As a senator, Schumer")]},
+    "t000250": {"name": "Thune", "crec": "T000250",
+                "press": [("wordpress", "https://www.thune.senate.gov", ["Thune", "John Thune", "Leader Thune"],
+                           "Office of Sen. John Thune (thune.senate.gov)", "his office", {"types": ("press_releases", "op_eds")})],
+                "roles": [("2005-01-03", None, "As a senator, Thune")]},
     "mjohnson": {"name": "Johnson", "crec": "J000299",
                  "press": [("wordpress", "https://www.speaker.gov", ["Speaker Johnson", "Johnson", "Speaker Mike Johnson"],
                             "Office of the Speaker (speaker.gov)", "the Speaker's office")],
@@ -77,11 +85,17 @@ SAID_SOURCES = {
                        "Office of Rep. Alexandria Ocasio-Cortez (ocasio-cortez.house.gov)", "her office")],
             "bluesky": ["aoc.bsky.social"],
             "roles": [("2019-01-03", None, "As a House member, Ocasio-Cortez")]},
-    "rubio": {"name": "Rubio", "crec": "R000595", "crec_years": (2021, 2024),
+    "rubio": {"name": "Rubio", "crec": "R000595", "crec_years": (2021, 2024), "state": True,
               "roles": [("2011-01-05", "2025-01-20", "As a senator, Rubio"), ("2025-01-21", None, "As Secretary of State, Rubio")]},
     "booker": {"name": "Booker", "crec": "B001288",
+               "press": [("senate_rs", "https://www.booker.senate.gov", ["Booker", "Cory Booker", "Senator Booker"],
+                          "Office of Sen. Cory Booker (booker.senate.gov)", "his office", {"section": "/news/press"})],
                "roles": [("2013-10-31", None, "As a senator, Booker")]},
 }
+# Full names as TV transcripts write them in speaker labels (transcripts.py): every person, no setup needed.
+TV_NAMES = {"r": ["Donald Trump"], "d": ["Kamala Harris"], "vance": ["JD Vance", "J.D. Vance"], "schumer": ["Chuck Schumer"],
+            "t000250": ["John Thune"], "mjohnson": ["Mike Johnson"], "jeffries": ["Hakeem Jeffries"],
+            "aoc": ["Alexandria Ocasio-Cortez"], "rubio": ["Marco Rubio"], "booker": ["Cory Booker"]}
 SOCIAL_FROM = os.environ.get("PV_SOCIAL_FROM", str(dt.date.today().year - 2) + "-01-01")   # oldest social media post to collect
 PRESS_TRANSCRIPT = re.compile(r"press conference|remarks|joins|interview|transcript|floor|town hall|briefing|stakeout|op-ed|speech|address", re.I)
 CREC_FROM = os.environ.get("PV_CREC_FROM", str(dt.date.today().year - 1))   # first year of the Record to index for current members
@@ -118,6 +132,21 @@ def fetch_all(urls, workers=8):
             if t:
                 out[u] = t
     return out
+
+
+def _fetch(url):
+    """A page that doesn't change once published, from the download cache; None if it can't be had."""
+    return _safe(cached, url)
+
+
+_SHOWS = {}
+
+
+def sunday_shows(since, log=print):
+    """Sunday-show transcripts, downloaded once per run and shared by everyone."""
+    if since not in _SHOWS:
+        _SHOWS[since] = _safe(T.sunday_shows, since, _fetch, get, log) or []
+    return _SHOWS[since]
 
 
 def _safe(fn, *a):
@@ -295,9 +324,16 @@ def collect_docs(pid, cfg, log=print):
                 if x:
                     x["ctx"] = f"{role_for(cfg, d)} said this on the {'Senate' if '-PgS' in acc else 'House'} floor on {x['ds']}."
                     docs.append(x)
-    for kind, base, aliases, publisher, office in cfg.get("press", []):
+    for kind, base, aliases, publisher, office, *opts in cfg.get("press", []):
+        opts = opts[0] if opts else {}
         try:
-            raw = P.wordpress(base, aliases, log=log) if kind == "wordpress" else P.house_evo(base, aliases, log=log)
+            if kind == "wordpress":
+                raw = P.wordpress(base, aliases, types=opts.get("types", ("posts",)), log=log)
+            elif kind == "senate_rs":
+                raw = P.senate_rs(base, aliases, section=opts.get("section", "/news/press"), after=SOCIAL_FROM,
+                                  fetch=cached, log=log)
+            else:
+                raw = P.house_evo(base, aliases, log=log)
         except Exception as e:
             log(f"  {cfg['name']}: {base} failed ({e!r})"); raw = []
         log(f"  {cfg['name']}: {len(raw)} posts with their own words from {base}")
@@ -311,6 +347,24 @@ def collect_docs(pid, cfg, log=print):
                 x["ctx"] = f"{role_for(cfg, d)} said this in a statement released by {office} on {x['ds']}."
             if x:
                 docs.append(x)
+    since = dt.date.fromisoformat(SOCIAL_FROM)
+    if cfg.get("state"):
+        names = TV_NAMES.get(pid, [cfg["name"]])
+        got = _safe(T.state_gov, since, names, cfg["name"], _fetch, get, log) or []
+        log(f"  {cfg['name']}: {len(got)} State Department transcripts and statements with their own words")
+        for r in got:
+            x = doc(cfg, r["url"], r["title"], r["date"], r["paras"], "U.S. Department of State (state.gov)")
+            if x:
+                docs.append(x)
+    if pid in TV_NAMES:
+        n = 0
+        for t in sunday_shows(since, log):
+            words = T.own_turns(t["paras"], TV_NAMES[pid])
+            x = doc(cfg, t["url"], t["title"], t["date"], words, t["src"]) if words else None
+            if x:
+                x["ctx"] = f"{role_for(cfg, t['date'])} said this on {t['show']} on {x['ds']}."
+                docs.append(x); n += 1
+        log(f"  {cfg['name']}: guest in {n} Sunday-show transcripts")
     who = lambda d: role_for(cfg, d)
     if cfg.get("truth"):
         acct, handle = cfg["truth"]
