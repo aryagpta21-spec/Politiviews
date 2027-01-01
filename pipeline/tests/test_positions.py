@@ -62,3 +62,9 @@ def test_sort_reply_cut_off_or_wrapped():
     cut = 'Here you go:\n```json\n{"1": [2], "2": [], "3": [1, 4], "4": [3'
     assert P.parse_sort(cut, 5, 4) == {1: [2], 2: [], 3: [1, 4]}
     assert P.parse_sort("I can't do that.", 5, 4) is None
+
+
+def test_sorting_turns_thinking_off_where_allowed():
+    assert P.request_body("claude-haiku-5-5", "x", 100, think=False)["thinking"] == {"type": "disabled"}
+    assert "thinking" not in P.request_body("claude-sonnet-5-5", "x", 100, think=False)
+    assert "thinking" not in P.request_body("claude-haiku-5-5", "x", 100)

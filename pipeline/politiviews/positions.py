@@ -105,18 +105,32 @@ def price(model, usage):
 
 
 LAST_STOP = None       # why the last reply ended ("max_tokens" means it was cut off)
+# Newer models think before answering by default, and that thinking counts toward max_tokens. For sorting (a simple,
+# short answer) it only uses up the limit, so it is turned off on models that allow it (Haiku 5.5 does; Sonnet 5.5
+# doesn't, and is sent without the field).
+NO_THINKING_OFF = ("sonnet-5-5",)
 
 
-def ask(key, model, prompt, max_tokens=2000):
-    """One API call. Returns (text, usd)."""
+def request_body(model, prompt, max_tokens, think=True):
+    body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": prompt}]}
+    if not think and not any(m in (model or "") for m in NO_THINKING_OFF):
+        body["thinking"] = {"type": "disabled"}
+    return body
+
+
+def ask(key, model, prompt, max_tokens=2000, think=True):
+    """One API call. Returns (text, usd). think=False turns the model's up-front thinking off where it can be."""
     import time
     import requests
-    body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": prompt}]}
-    for attempt in range(4):
+    body = request_body(model, prompt, max_tokens, think)
+    for attempt in range(5):
         r = requests.post(stances.API, json=body, timeout=180, headers={
             "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
         if r.status_code in (429, 500, 529):
             time.sleep(2 ** attempt * 3)
+            continue
+        if r.status_code == 400 and "thinking" in body and "thinking" in r.text:
+            body.pop("thinking")                 # this model won't take it: ask again as it is
             continue
         if not r.ok:
             raise RuntimeError(f"API error {r.status_code}: {r.text[:300]}")
@@ -234,7 +248,7 @@ def write_positions(con, topic, key, model, log=print, dry_run=False):
     if dry_run:
         log(f"{topic}: would send {len(prompt):,} characters to write positions")
         return 0.0
-    reply, usd = ask(key, model, prompt)
+    reply, usd = ask(key, model, prompt, max_tokens=4000)
     kept, rejected = parse_positions(reply, subs)
     for t, why in rejected:
         log(f"  position dropped ({t}): {why}")
@@ -304,7 +318,7 @@ def monthly_check(con, topic, key, model, log=print, dry_run=False):
         return 0.0
     prompt = CHECK_PROMPT.format(topic=label, subtopics=", ".join(subs) or "none", words=MAX_WORDS, sample=sample,
                                  positions="\n".join(f"- {p['title']}" for p in pos))
-    reply, usd = ask(key, model, prompt, max_tokens=800)
+    reply, usd = ask(key, model, prompt, max_tokens=3000)
     kept, rejected = parse_positions(reply, subs)
     have = {p["title"].lower() for p in pos}
     kept = [k for k in kept if k["title"].lower() not in have][:2]
@@ -369,7 +383,7 @@ def sort_entries(con, topic, key, model, budget_left, log=print, dry_run=False, 
         batch = rows[start:start + BATCH]
         items = "\n".join(f"{i}. {item_text(r)}" for i, r in enumerate(batch, 1))
         reply, usd = ask(key, model, SORT_PROMPT.format(topic=t["label"] if t else topic, positions=plist, items=items),
-                         max_tokens=1500)
+                         max_tokens=2500, think=False)
         spent += usd
         got = parse_sort(reply, len(batch), len(pos))
         if got is None:
